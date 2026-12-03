@@ -24,3 +24,6 @@ docker-compose.override.yml
 
 # Claude Code durable scheduled tasks (local loop state)
 .claude/scheduled_tasks.json
+
+# Local Codex CLI config (holds local MCP API keys; never commit)
+.codex/
