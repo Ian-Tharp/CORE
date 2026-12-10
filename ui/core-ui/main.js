@@ -14,8 +14,11 @@ function createWindow() {
     width: 1920,
     height: 1080,
     webPreferences: {
-      nodeIntegration: true,
-      contextIsolation: false, // Be cautious with this in production, consider alternatives
+      // The Angular renderer uses no Node APIs; keep it isolated so injected
+      // script (e.g. via rendered LLM output) can't reach the OS.
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
     },
   });
 
