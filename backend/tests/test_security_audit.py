@@ -202,13 +202,16 @@ def test_admin_webhook_routes_await_the_service(monkeypatch):
     monkeypatch.setattr(repo, "delete_registration", _none)
     monkeypatch.setattr(repo, "get_deliveries", _deliveries)
     monkeypatch.setattr(admin.audit, "log", _none)
-    monkeypatch.setenv("CORE_AUTH_DISABLED", "true")
     service = webhook_service.WebhookService()
     monkeypatch.setattr(admin, "get_webhook_service", lambda: service)
 
     app = FastAPI()
     app.include_router(admin.router)
-    app.dependency_overrides[admin.get_api_key] = lambda: {"name": "test"}
+    app.dependency_overrides[admin.get_api_key] = lambda: {
+        "name": "test",
+        "permissions": ["*"],
+    }
+    app.dependency_overrides[admin.require_api_key] = lambda: "test"
     client = TestClient(app)
     body = {"url": "https://example.com/h", "events": ["run.completed"], "name": "n"}
     created = client.post("/admin/webhooks", json=body)
