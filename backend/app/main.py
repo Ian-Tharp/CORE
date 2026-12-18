@@ -306,6 +306,15 @@ app.add_middleware(CorrelationIDMiddleware)
 # NOTE: /health endpoint is now handled by health.router (no duplicate!)
 
 
+def _ws_origin_allowed(websocket: WebSocket) -> bool:
+    """CORS does not cover WebSockets, so apply the same origin list here.
+
+    Browsers always send Origin; agents and scripts usually don't and are let in.
+    """
+    origin = websocket.headers.get("origin")
+    return origin is None or origin in ALLOWED_ORIGINS or "*" in ALLOWED_ORIGINS
+
+
 # ---------------------------------------------------------------------------
 # WebSocket endpoint for real-time communication
 # ---------------------------------------------------------------------------
@@ -320,6 +329,10 @@ async def websocket_endpoint(websocket: WebSocket, instance_id: str):
     - Typing indicators
     - Read receipts
     """
+    if not _ws_origin_allowed(websocket):
+        await websocket.close(code=1008)
+        return
+
     await manager.connect(instance_id, websocket)
 
     try:
@@ -399,6 +412,10 @@ async def websocket_agent_endpoint(websocket: WebSocket, agent_id: str):
     - Receive task assignments and configuration updates
     - Gracefully deregister on shutdown
     """
+    if not _ws_origin_allowed(websocket):
+        await websocket.close(code=1008)
+        return
+
     await agent_websocket_endpoint(websocket, agent_id)
 
 

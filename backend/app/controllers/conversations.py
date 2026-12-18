@@ -6,8 +6,9 @@ import asyncio
 import logging
 from typing import List, Optional
 
-from fastapi import APIRouter, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 
+from app.auth import require_api_key
 from app.repository.conversation_repository import (
     list_conversations,
     count_conversations,
@@ -16,7 +17,11 @@ from app.repository.conversation_repository import (
     update_title,
 )
 
-router = APIRouter(prefix="/conversations", tags=["conversations"])
+router = APIRouter(
+    prefix="/conversations",
+    tags=["conversations"],
+    dependencies=[Depends(require_api_key)],
+)
 logger = logging.getLogger(__name__)
 
 

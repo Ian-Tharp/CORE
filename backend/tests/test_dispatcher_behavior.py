@@ -306,7 +306,7 @@ class TestDatabaseToolBehavior:
         with patch("app.core.tools.dispatcher.httpx.Client") as cls:
             client = _mock_httpx_client(cls)
             client.get.return_value = _resp()
-            DatabaseTool(base_url="http://core.test").execute({"endpoint": "x"})
+            DatabaseTool(base_url="http://core.test").execute({"endpoint": "metrics"})
         assert client.get.call_args.kwargs["headers"] == {}
 
     def test_api_key_falls_back_to_env(self, monkeypatch):
@@ -317,7 +317,7 @@ class TestDatabaseToolBehavior:
         with patch("app.core.tools.dispatcher.httpx.Client") as cls:
             client = _mock_httpx_client(cls)
             out = DatabaseTool(api_key="k").execute(
-                {"endpoint": "x", "method": "DELETE"}
+                {"endpoint": "metrics", "method": "DELETE"}
             )
         assert out == {"result": "Unsupported HTTP method: DELETE", "status": "error"}
         client.get.assert_not_called()
@@ -327,7 +327,7 @@ class TestDatabaseToolBehavior:
         with patch("app.core.tools.dispatcher.httpx.Client") as cls:
             client = _mock_httpx_client(cls)
             client.get.side_effect = httpx.ConnectError("down")
-            out = DatabaseTool(api_key="k").execute({"endpoint": "x"})
+            out = DatabaseTool(api_key="k").execute({"endpoint": "metrics"})
         assert out["status"] == "error"
         assert out["result"].startswith("Database tool request failed: ")
 

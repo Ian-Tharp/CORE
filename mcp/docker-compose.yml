@@ -5,7 +5,7 @@ services:
     build: .
     container_name: mcp-registry
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       - MCP_DATABASE_URL=postgresql://mcp:mcp_password@postgres:5432/mcp_registry
       - MCP_REDIS_URL=redis://redis:6379
@@ -32,7 +32,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     networks:
       - mcp-network
     restart: unless-stopped
@@ -41,7 +41,7 @@ services:
     image: redis:7-alpine
     container_name: mcp-redis
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     networks:
@@ -56,7 +56,7 @@ services:
       - PGADMIN_DEFAULT_EMAIL=admin@mcp.local
       - PGADMIN_DEFAULT_PASSWORD=admin
     ports:
-      - "5050:80"
+      - "127.0.0.1:5050:80"
     depends_on:
       - postgres
     networks:

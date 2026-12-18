@@ -14,19 +14,27 @@ Additional keys are tool-specific (see each handler's docstring).
 Safety contracts:
   FileOperationsTool  — all paths resolved relative to workspace_dir; reads
                         outside the workspace raise ToolSafetyError.
+                        Git metadata (.git) is not writable: its config can
+                        name programs for git to run.
   GitTool             — only a safe allow-listed set of git sub-commands are
                         executed; arbitrary shell injection is prevented by
                         never using shell=True and validating action names.
+                        Arguments may not write files or name outside paths.
   WebResearchTool     — HTTP only, 10-second timeout, response body capped at
-                        20 KB to prevent memory abuse.
+                        20 KB to prevent memory abuse. Public addresses only.
+  DatabaseTool        — only the knowledge base, conversation and metrics
+                        endpoints; POST is limited to searches and creating a
+                        conversation.
 """
 
 from __future__ import annotations
 
+import ipaddress
 import logging
 import os
+import socket
 import subprocess
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any, Dict, List, Optional
 
 import httpx
@@ -101,6 +109,12 @@ class FileOperationsTool:
 
     def _write(self, params: Dict[str, Any]) -> Dict[str, Any]:
         path = self._safe_path(params.get("path", ""))
+        # Windows treats ".GIT", ".git." and ".git::$DATA" style names as ".git".
+        if any(
+            part.split(":")[0].rstrip(". ").lower() == ".git"
+            for part in path.relative_to(self.workspace_dir).parts
+        ):
+            raise ToolSafetyError("Writing to git metadata (.git) is not allowed")
         content = params.get("content", "")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
@@ -157,6 +171,38 @@ class FileOperationsTool:
 
 _GIT_SAFE_ACTIONS = {"status", "diff", "log", "show", "branch", "ls-files"}
 
+# `git branch` creates, moves and deletes branches unless it is only listing.
+_GIT_BRANCH_LIST_ARGS = {
+    "-a",
+    "--all",
+    "-r",
+    "--remotes",
+    "-l",
+    "--list",
+    "-v",
+    "-vv",
+    "--verbose",
+    "--show-current",
+}
+
+
+def _check_git_arg(action: str, arg: str) -> None:
+    """Raise ToolSafetyError for an argument that breaks the read-only contract."""
+    if action == "branch":
+        if arg not in _GIT_BRANCH_LIST_ARGS:
+            raise ToolSafetyError(f"git branch only supports listing, not '{arg}'")
+    elif arg.startswith("-"):
+        if arg.split("=", 1)[0] in ("--output", "--no-index"):
+            raise ToolSafetyError(f"git option '{arg}' is not allowed")
+    # git diff falls back to comparing arbitrary files when a path is outside
+    # the repository.
+    elif (
+        arg.startswith(("/", "\\"))
+        or PureWindowsPath(arg).drive
+        or ".." in arg.replace("\\", "/").split("/")
+    ):
+        raise ToolSafetyError(f"git argument '{arg}' points outside the workspace")
+
 
 class GitTool:
     """
@@ -191,12 +237,22 @@ class GitTool:
         cmd = ["git", action] + sanitized
 
         try:
+            for arg in sanitized:
+                _check_git_arg(action, arg)
             proc = subprocess.run(
                 cmd,
                 cwd=self.workspace_dir,
                 capture_output=True,
                 text=True,
                 timeout=self.TIMEOUT_SECONDS,
+                # Ignore workspace files laid out as a bare repository: the file
+                # tool can create them, and their config would be trusted.
+                env={
+                    **os.environ,
+                    "GIT_CONFIG_COUNT": "1",
+                    "GIT_CONFIG_KEY_0": "safe.bareRepository",
+                    "GIT_CONFIG_VALUE_0": "explicit",
+                },
             )
             stdout = proc.stdout[:10_000]  # cap output
             stderr = proc.stderr[:2_000]
@@ -214,6 +270,9 @@ class GitTool:
                 "command": " ".join(cmd),
                 "status": "success",
             }
+        except ToolSafetyError as exc:
+            logger.warning("Git safety check failed: %s", exc)
+            return {"result": str(exc), "status": "error"}
         except subprocess.TimeoutExpired:
             return {
                 "result": f"git {action} timed out after {self.TIMEOUT_SECONDS}s",
@@ -231,12 +290,24 @@ class GitTool:
 # ---------------------------------------------------------------------------
 
 
+def _require_public_host(request: httpx.Request) -> None:
+    """httpx request hook (runs for every redirect hop): refuse internal hosts."""
+    # ponytail: the name is resolved again when httpx connects, so a DNS record
+    # that changes in between gets through; pin the IP in a transport if needed.
+    host = request.url.host
+    for info in socket.getaddrinfo(host, None, type=socket.SOCK_STREAM):
+        ip = ipaddress.ip_address(info[4][0])
+        ip = getattr(ip, "ipv4_mapped", None) or ip
+        if not ip.is_global:
+            raise ToolSafetyError(f"'{host}' is not a public address")
+
+
 class WebResearchTool:
     """
     Fetch external content via HTTP GET.
 
     Response bodies are capped at 20 KB.  Follows up to 5 redirects.
-    Times out after 10 seconds.
+    Times out after 10 seconds.  Only public addresses are reachable.
     """
 
     MAX_RESPONSE_BYTES = 20_000
@@ -254,6 +325,7 @@ class WebResearchTool:
                 timeout=self.TIMEOUT_SECONDS,
                 follow_redirects=True,
                 max_redirects=5,
+                event_hooks={"request": [_require_public_host]},
             ) as client:
                 resp = client.get(
                     url, headers={"User-Agent": "CORE/1.0 (research-bot)"}
@@ -284,6 +356,15 @@ class WebResearchTool:
 # ---------------------------------------------------------------------------
 
 
+_DB_GET_ROOTS = {"knowledgebase", "conversations", "metrics"}
+_DB_POST_ENDPOINTS = {
+    "conversations",
+    "knowledgebase/semantic-search",
+    "knowledgebase/chunk-search",
+    "knowledgebase/instance-search",
+}
+
+
 class DatabaseTool:
     """
     Database access routed through the CORE REST API.
@@ -291,6 +372,9 @@ class DatabaseTool:
     Rather than opening a direct DB socket from a sync thread, this tool
     calls the appropriate CORE endpoint (e.g. /knowledgebase, /conversations)
     so it can share the existing auth + connection pool.
+
+    Requests carry the server's own API key and the endpoint comes from a model,
+    so only the endpoints this tool is documented for are reachable.
     """
 
     TIMEOUT_SECONDS = 10.0
@@ -309,6 +393,19 @@ class DatabaseTool:
         if not endpoint:
             return {
                 "result": "No endpoint specified for database tool",
+                "status": "error",
+            }
+
+        path = endpoint.split("?", 1)[0].rstrip("/")
+        if (
+            any(c in path for c in "%\\#")
+            or ".." in path.split("/")
+            or (method == "GET" and path.split("/")[0] not in _DB_GET_ROOTS)
+            or (method == "POST" and path not in _DB_POST_ENDPOINTS)
+        ):
+            logger.warning("Database tool: blocked %s %s", method, endpoint)
+            return {
+                "result": f"{method} '{endpoint}' is not available to the database tool",
                 "status": "error",
             }
 

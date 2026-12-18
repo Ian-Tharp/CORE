@@ -252,6 +252,7 @@ async def health_snapshot_detail(snapshot_id: str) -> Dict[str, Any]:
 @router.delete("/history/prune", status_code=status.HTTP_200_OK)
 async def prune_health_history(
     keep_days: int = Query(30, ge=1, le=365, description="Days of history to keep"),
+    _key_data: dict = Depends(require_role(Role.ADMIN)),
 ) -> Dict[str, Any]:
     """
     Prune old health snapshots.
