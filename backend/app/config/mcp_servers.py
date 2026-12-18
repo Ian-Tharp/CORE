@@ -51,24 +51,25 @@ def load_mcp_config() -> Dict[str, Any]:
     return {"mcpServers": {}}
 
 
+def _owner_env(*names: str) -> Dict[str, str]:
+    """Settings for a server's own environment; blank ones are left out."""
+    return {name: os.environ[name] for name in names if os.getenv(name)}
+
+
 def _builtin_servers() -> Dict[str, Dict[str, Any]]:
-    obsidian_env = {
-        name: os.getenv(name, "")
-        for name in ("OBSIDIAN_API_KEY", "OBSIDIAN_VAULT_PATH")
-    }
     return {
         # Obsidian MCP server (stdio transport via uvx)
         "mcp-obsidian": {
             "command": "uvx",
             "args": ["mcp-obsidian"],
-            # Blank values are left out rather than passed as blank secrets.
-            "env": {k: v for k, v in obsidian_env.items() if v},
+            "env": _owner_env("OBSIDIAN_API_KEY", "OBSIDIAN_VAULT_PATH"),
             "transport": "stdio",
         },
         # Memory MCP server (stdio transport)
         "memory": {
             "command": "npx",
             "args": ["-y", "@modelcontextprotocol/server-memory"],
+            "env": _owner_env("MEMORY_FILE_PATH"),
             "transport": "stdio",
         },
         # Filesystem MCP server (stdio transport)

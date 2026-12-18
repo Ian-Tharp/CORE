@@ -17,6 +17,21 @@ packages. CI installs them, starts both and calls a tool. The CORE backend does 
 
 ---
 
+## Session: December 18, 2026 — Agent updates and memories
+
+### Editing an agent's tools, traits or capabilities
+`PATCH /agents/{id}` now writes `personality_traits`, `capabilities`, `mcp_servers` and `custom_tools`
+the way `POST /agents` does, as JSON.
+**Status:** ✅ Complete
+
+### `MEMORY_FILE_PATH` for the built-in memory server
+Set it in `backend/.env` to keep agent memories outside the npx cache. The default location has not
+changed. See "Keeping agent memories" in `docs/architecture/agent-factory-mcp.md` for how to move
+existing data.
+**Status:** ✅ Complete
+
+---
+
 ## Session: December 18, 2026 — LangChain 1.x
 
 ### Backend moved to LangChain 1.x, the OpenAI 3.x SDK and the Anthropic 2.x SDK
