@@ -97,6 +97,10 @@ Two `.env` files are used:
   `ANTHROPIC_API_KEY`, `CORE_API_KEY`, etc. The backend's `load_dotenv(override=True)` makes
   these win over compose-injected values.
 
+The agent's file and git tools work in `data/workspace` (in the `backend-data` volume). Set
+`CORE_WORKSPACE_DIR` to use another folder. Don't point it at CORE's own source or at a folder
+that holds secrets: the model can read and overwrite files there.
+
 ## Development Workflow
 
 ### Backend Development

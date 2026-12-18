@@ -184,3 +184,38 @@ def test_json_body_requires_json_content_type(monkeypatch):
     app.include_router(router)
     resp = TestClient(app).post("/admin/keys", content=b'{"name": "x"}')
     assert resp.status_code == 422
+
+
+def test_admin_webhook_routes_await_the_service(monkeypatch):
+    """These routes called async service methods without awaiting them."""
+    from app.controllers import admin
+    from app.services import webhook_service
+
+    async def _none(*args, **kwargs):
+        return None
+
+    async def _deliveries(webhook_id=None, limit=50):
+        return [{"webhook_id": webhook_id, "limit": limit}]
+
+    repo = webhook_service.webhook_repository
+    monkeypatch.setattr(repo, "create_registration", _none)
+    monkeypatch.setattr(repo, "delete_registration", _none)
+    monkeypatch.setattr(repo, "get_deliveries", _deliveries)
+    monkeypatch.setattr(admin.audit, "log", _none)
+    monkeypatch.setenv("CORE_AUTH_DISABLED", "true")
+    service = webhook_service.WebhookService()
+    monkeypatch.setattr(admin, "get_webhook_service", lambda: service)
+
+    app = FastAPI()
+    app.include_router(admin.router)
+    app.dependency_overrides[admin.get_api_key] = lambda: {"name": "test"}
+    client = TestClient(app)
+    body = {"url": "https://example.com/h", "events": ["run.completed"], "name": "n"}
+    created = client.post("/admin/webhooks", json=body)
+    assert created.status_code == 200, created.text
+    path = f"/admin/webhooks/{created.json()['id']}"
+    recent = client.get("/admin/webhooks/deliveries", params={"limit": 5})
+    assert recent.status_code == 200, recent.text
+    assert recent.json()["deliveries"] == [{"webhook_id": None, "limit": 5}]
+    assert client.delete(path).status_code == 200
+    assert client.delete(path).status_code == 404
