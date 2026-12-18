@@ -129,8 +129,8 @@ states, `:focus-visible`, responsive):
 - [ ] **Remove dead code:** `recentActivities` + the `instanceService.activities$`
       subscription in `landing-page.component.ts` (the activity panel reads
       `cognitionStore.activityFeed()`).
-- [ ] **Dockerfile:** the `npm ci --legacy-peer-deps` workaround remains — proper fix is
-      bumping `@angular/material` to `^19.2.19` and regenerating the lockfile.
+- [x] **Dockerfile:** the `npm ci --legacy-peer-deps` workaround is gone; Material and the
+      CDK are on matching versions.
 - [ ] **Bundle budget:** the production build's initial bundle (~3.99 MB) exceeds the
       3 MB `angular.json` budget; CI uses the dev build as the gate. Decide: raise the
       budget, route-level lazy-load, or drop unused `three.js`.

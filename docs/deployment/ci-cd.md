@@ -34,7 +34,7 @@ Runs on `ubuntu-latest`, Node 24, npm cache keyed on `ui/core-ui/package-lock.js
 
 | Step | Command | Notes |
 |------|---------|-------|
-| Install deps | `npm ci --legacy-peer-deps` | `@angular/material` pins a slightly older `@angular/cdk` than the lockfile resolves |
+| Install deps | `npm ci` | |
 | Lint | `npm run lint` | **blocking** on errors; ~190 `any`/`console` items are `warn`-level and don't fail |
 | Build | `npm run build:ng -- --configuration development` | **blocking** — full type + template check |
 | Test | `npm test -- --ci --runInBand` | **blocking** — 130 Jest tests |
@@ -58,7 +58,7 @@ docker compose exec -T core-backend bash -lc \
 Frontend (from `ui/core-ui`):
 
 ```bash
-npm ci --legacy-peer-deps
+npm ci
 npm run lint
 npm run build:ng -- --configuration development
 npm test -- --ci
