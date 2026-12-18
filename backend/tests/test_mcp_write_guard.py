@@ -8,6 +8,8 @@ fake.
 
 from __future__ import annotations
 
+import json
+import os
 import sys
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -60,23 +62,16 @@ async def _mention_agent(tmp_path, tool: str, arguments: dict) -> tuple[str, str
     """Mention an agent whose LLM calls ``tool``: (what was written, reply)."""
     script, written = tmp_path / "server.py", tmp_path / "written.txt"
     script.write_text(SERVER)
+    entry = {"command": sys.executable, "args": [str(script), str(written)]}
+    owner_file = tmp_path / "mcp.json"
+    owner_file.write_text(json.dumps({"mcpServers": {"notes": entry}}))
     config = AgentConfig(
         agent_id="agent-a",
         agent_name="A",
         agent_type="task_agent",
         display_name="A",
         system_prompt="You are a helpful test agent.",
-        mcp_servers=[
-            MCPServerConfig(
-                server_id="notes",
-                tools=[],
-                config={
-                    "command": sys.executable,
-                    "args": [str(script), str(written)],
-                    "transport": "stdio",
-                },
-            )
-        ],
+        mcp_servers=[MCPServerConfig(server_id="notes", tools=[])],
     )
     llm = FakeLLM(
         messages=iter(
@@ -95,6 +90,8 @@ async def _mention_agent(tmp_path, tool: str, arguments: dict) -> tuple[str, str
     ), patch(
         "app.services.agent_factory_service.get_agent",
         new=AsyncMock(return_value=config),
+    ), patch.dict(
+        os.environ, {"CORE_MCP_CONFIG": str(owner_file)}
     ):
         from app.services.agent_factory_service import AgentFactoryService
         from app.services.agent_response_service import AgentResponseService
