@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const { resolveAppFile } = require('./shell-policy');
+const { APP_URL, DEV_URL, isAppUrl, isPermissionAllowed, isWebUrl, resolveAppFile } = require('./shell-policy');
 
 describe('resolveAppFile', () => {
   let base: string;
@@ -39,5 +39,34 @@ describe('resolveAppFile', () => {
     'file:///main.js'
   ])('refuses %s', (url) => {
     expect(resolveAppFile(url, root)).toBeNull();
+  });
+});
+
+describe('link and permission policy', () => {
+  it('recognises only the app itself', () => {
+    expect(isAppUrl('app://core/agents?x=1', APP_URL)).toBe(true);
+    expect(isAppUrl('http://localhost:4200/agents', DEV_URL)).toBe(true);
+    for (const url of ['app://core.evil/', 'app://other/', 'file:///C:/x', 'null', '']) {
+      expect(isAppUrl(url, APP_URL)).toBe(false);
+    }
+    for (const url of ['http://localhost:4201/', 'https://localhost:4200/', 'http://localhost:4200@evil.com/']) {
+      expect(isAppUrl(url, DEV_URL)).toBe(false);
+    }
+  });
+
+  it('sends only http and https links to the system browser', () => {
+    expect(isWebUrl('https://example.com/')).toBe(true);
+    expect(isWebUrl('HTTP://example.com/')).toBe(true);
+    for (const url of ['file:///C:/x.exe', 'ms-settings:', 'javascript:alert(1)', 'mailto:a@b.c', 'app://core/', '//x', '']) {
+      expect(isWebUrl(url)).toBe(false);
+    }
+  });
+
+  it('allows the app to write to the clipboard and nothing else', () => {
+    expect(isPermissionAllowed('clipboard-sanitized-write', APP_URL, APP_URL)).toBe(true);
+    expect(isPermissionAllowed('clipboard-sanitized-write', 'https://example.com/', APP_URL)).toBe(false);
+    for (const permission of ['clipboard-read', 'media', 'geolocation', 'notifications', 'openExternal', 'hid']) {
+      expect(isPermissionAllowed(permission, APP_URL, APP_URL)).toBe(false);
+    }
   });
 });
