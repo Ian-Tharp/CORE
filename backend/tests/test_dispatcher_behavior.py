@@ -306,7 +306,7 @@ class TestDatabaseToolBehavior:
         with patch("app.core.tools.dispatcher.httpx.Client") as cls:
             client = _mock_httpx_client(cls)
             client.get.return_value = _resp()
-            DatabaseTool(base_url="http://core.test").execute({"endpoint": "x"})
+            DatabaseTool(base_url="http://core.test").execute({"endpoint": "metrics"})
         assert client.get.call_args.kwargs["headers"] == {}
 
     def test_api_key_falls_back_to_env(self, monkeypatch):
@@ -317,7 +317,7 @@ class TestDatabaseToolBehavior:
         with patch("app.core.tools.dispatcher.httpx.Client") as cls:
             client = _mock_httpx_client(cls)
             out = DatabaseTool(api_key="k").execute(
-                {"endpoint": "x", "method": "DELETE"}
+                {"endpoint": "metrics", "method": "DELETE"}
             )
         assert out == {"result": "Unsupported HTTP method: DELETE", "status": "error"}
         client.get.assert_not_called()
@@ -327,7 +327,7 @@ class TestDatabaseToolBehavior:
         with patch("app.core.tools.dispatcher.httpx.Client") as cls:
             client = _mock_httpx_client(cls)
             client.get.side_effect = httpx.ConnectError("down")
-            out = DatabaseTool(api_key="k").execute({"endpoint": "x"})
+            out = DatabaseTool(api_key="k").execute({"endpoint": "metrics"})
         assert out["status"] == "error"
         assert out["result"].startswith("Database tool request failed: ")
 
@@ -367,10 +367,19 @@ class TestToolDispatcherBehavior:
         assert d.get_artifacts("file_operations", out) == ["o.txt"]
         assert (tmp_path / "o.txt").read_text() == "z"
 
-    def test_default_workspace_is_cwd(self, tmp_path, monkeypatch):
+    def test_default_workspace_is_not_the_source_directory(self, tmp_path, monkeypatch):
+        monkeypatch.delenv("CORE_WORKSPACE_DIR", raising=False)
         monkeypatch.chdir(tmp_path)
+        (tmp_path / ".env").write_text("CORE_API_KEY=x")
         d = ToolDispatcher()
-        assert d.workspace_dir == str(tmp_path)
+        assert d.workspace_dir == str(tmp_path / "data" / "workspace")
+        out = d.dispatch("file_operations", {"action": "read", "path": "../../.env"})
+        assert out["status"] == "error"
+
+    def test_workspace_env_var_is_used_and_created(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("CORE_WORKSPACE_DIR", str(tmp_path / "ws"))
+        assert ToolDispatcher().workspace_dir == str(tmp_path / "ws")
+        assert (tmp_path / "ws").is_dir()
 
     def test_dispatcher_wires_database_config(self):
         d = ToolDispatcher(

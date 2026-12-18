@@ -206,7 +206,7 @@ async def register_webhook(
     """
     service = get_webhook_service()
 
-    webhook = service.register(
+    webhook = await service.register(
         url=request.url,
         events=request.events,
         secret=request.secret,
@@ -251,7 +251,7 @@ async def unregister_webhook(
     """
     service = get_webhook_service()
 
-    if not service.unregister(webhook_id):
+    if not await service.unregister(webhook_id):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Webhook '{webhook_id}' not found",
@@ -278,7 +278,7 @@ async def get_webhook_deliveries(
     Get recent webhook delivery attempts.
     """
     service = get_webhook_service()
-    deliveries = service.get_recent_deliveries(limit)
+    deliveries = await service.get_recent_deliveries(limit=limit)
 
     return {"deliveries": deliveries, "total": len(deliveries)}
 
@@ -366,7 +366,7 @@ async def get_system_stats(
         "timestamp": datetime.utcnow().isoformat(),
         "requests": metrics.get_stats(),
         "runs": run_stats,
-        "webhooks": webhook_service.get_stats(),
+        "webhooks": await webhook_service.get_stats(),
         "models": model_router.get_usage_stats(),
     }
 

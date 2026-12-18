@@ -25,3 +25,7 @@ data/
 
 # Node modules if accidentally present
 node_modules/
+
+# Secrets: passed in at runtime, never baked into the image
+.env
+.env.*
