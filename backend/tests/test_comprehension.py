@@ -36,7 +36,6 @@ from app.models.comprehension_models import (
 from app.models.task_models import TaskType
 from app.services.comprehension_service import ComprehensionService
 
-
 # =============================================================================
 # TEST FIXTURES
 # =============================================================================

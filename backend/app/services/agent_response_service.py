@@ -417,7 +417,7 @@ class AgentResponseService:
             # 4. Extract response content
             # LangGraph returns messages in format: {"messages": [...]}
             # Last message is the agent's response
-            response_content = response["messages"][-1].content
+            response_content = response["messages"][-1].text
 
             # State what was held here: the model may claim that it ran.
             held = sorted(
@@ -443,13 +443,6 @@ class AgentResponseService:
                     )
                     if name:
                         tools_used.append({"name": str(name)})
-                    # OpenAI-style tool_calls on message.additional_kwargs
-                    additional = getattr(msg, "additional_kwargs", None)
-                    if additional and isinstance(additional, dict):
-                        for tc in additional.get("tool_calls", []) or []:
-                            tfn = tc.get("function", {}).get("name")
-                            if tfn:
-                                tools_used.append({"name": str(tfn)})
             except Exception:
                 pass
 

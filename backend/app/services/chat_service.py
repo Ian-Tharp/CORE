@@ -26,7 +26,6 @@ from app.dependencies import (
 )
 from app.core.circuit_breaker import get_circuit_breaker, ProviderUnavailableError
 
-
 logger = logging.getLogger(__name__)
 
 # Public symbol exports

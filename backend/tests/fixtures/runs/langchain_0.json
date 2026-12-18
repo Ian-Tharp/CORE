@@ -1,0 +1,130 @@
+{
+  "run_id": "00000000-0000-0000-0000-000000000001",
+  "conversation_id": null,
+  "user_id": null,
+  "user_input": "read the file and summarise it",
+  "user_message": null,
+  "intent": {
+    "type": "task",
+    "description": "d",
+    "confidence": 0.95,
+    "requires_tools": false,
+    "tools_needed": [],
+    "context_retrieved": null,
+    "ambiguities": [],
+    "task_category": null
+  },
+  "gate_outcome": "proceed",
+  "gate_message": null,
+  "plan": {
+    "id": "9d9105f0-2b39-42b9-9338-0738f0add7e9",
+    "goal": "g",
+    "steps": [
+      {
+        "id": "s1",
+        "name": "s",
+        "description": "d",
+        "tool": null,
+        "params": {},
+        "dependencies": [],
+        "output_schema": null,
+        "requires_hitl": false,
+        "retry_policy": {
+          "max_attempts": 3,
+          "backoff_seconds": 1
+        },
+        "status": "pending",
+        "started_at": null,
+        "completed_at": null
+      }
+    ],
+    "created_at": "2026-12-18 07:50:10.761719",
+    "updated_at": "2026-12-18 07:50:10.761719",
+    "revision": 1,
+    "reasoning": ""
+  },
+  "grounding_report": {
+    "grounded_step_ids": [
+      "s1"
+    ],
+    "dropped": [],
+    "orphaned_dependents": []
+  },
+  "memory_grounding": null,
+  "step_results": [
+    {
+      "step_id": "s1",
+      "status": "failure",
+      "outputs": {
+        "result": "partial"
+      },
+      "artifacts": [],
+      "logs": [],
+      "error": null,
+      "attempt": 1,
+      "duration_seconds": 0.0,
+      "dispatched_tool": null
+    }
+  ],
+  "current_step_id": null,
+  "refusal": null,
+  "blocked_actions": [],
+  "pending_confirmations": [],
+  "resumed_from": null,
+  "resumed_by": null,
+  "claim_report": {
+    "checked": 0,
+    "unsupported": [],
+    "supported": []
+  },
+  "step_checks": [
+    {
+      "step_id": "s1",
+      "step_name": "s",
+      "passed": false,
+      "failures": [
+        "error"
+      ],
+      "detail": "status=failure"
+    }
+  ],
+  "eval_result": {
+    "overall_status": "failure",
+    "confidence": 0.4,
+    "meets_requirements": false,
+    "quality_score": 0.3,
+    "feedback": "f",
+    "next_action": "retry_step",
+    "retry_step_id": "s1",
+    "revision_suggestions": []
+  },
+  "plan_revisions": 0,
+  "response": "partial\n\n✓ Completed: g (0 steps, 30% quality)\n⚠️ Low confidence (40%) - please review",
+  "messages": [],
+  "current_node": "conversation",
+  "execution_history": [
+    "comprehension",
+    "orchestration",
+    "reasoning",
+    "evaluation",
+    "reasoning",
+    "evaluation",
+    "reasoning",
+    "evaluation",
+    "reasoning",
+    "evaluation",
+    "conversation"
+  ],
+  "errors": [],
+  "warnings": [],
+  "started_at": "2026-12-18 07:50:10.716349",
+  "updated_at": "2026-12-18 07:50:10.773386",
+  "completed_at": "2026-12-18 07:50:10.773386",
+  "config": {
+    "model": "gpt-4o-mini",
+    "temperature": 0.7,
+    "max_iterations": 10,
+    "enable_tools": true,
+    "enable_hitl": false
+  }
+}

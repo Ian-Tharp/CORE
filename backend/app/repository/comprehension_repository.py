@@ -45,8 +45,7 @@ async def ensure_comprehension_tables() -> None:
 
     async with pool.acquire() as conn:
         # Comprehension results table — stores every analysis result
-        await conn.execute(
-            """
+        await conn.execute("""
             CREATE TABLE IF NOT EXISTS comprehension_results (
                 id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                 input_id UUID NOT NULL,
@@ -100,8 +99,7 @@ async def ensure_comprehension_tables() -> None:
                 feedback_submitted_at TIMESTAMP WITH TIME ZONE,
                 feedback_submitted_by VARCHAR(255)
             )
-        """
-        )
+        """)
 
         # Indexes for common query patterns
         await conn.execute(

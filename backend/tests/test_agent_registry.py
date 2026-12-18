@@ -24,7 +24,6 @@ from app.services.agent_registry import (
 )
 from app.repository.instance_repository import AgentInstance, InstanceStatus
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------

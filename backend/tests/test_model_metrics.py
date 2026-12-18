@@ -22,7 +22,6 @@ from app.repository.model_metrics_repository import (
     aggregate_metrics,
 )
 
-
 # ---------------------------------------------------------------------------
 # _percentile — unit tests
 # ---------------------------------------------------------------------------

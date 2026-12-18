@@ -37,8 +37,7 @@ async def ensure_task_tables() -> None:
 
     async with pool.acquire() as conn:
         # Create tasks table
-        await conn.execute(
-            """
+        await conn.execute("""
             CREATE TABLE IF NOT EXISTS tasks (
                 id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                 task_type VARCHAR(100) NOT NULL,
@@ -57,12 +56,10 @@ async def ensure_task_tables() -> None:
                 duration_ms INTEGER,
                 CHECK (status IN ('queued', 'assigned', 'running', 'completed', 'failed', 'refused', 'cancelled'))
             )
-        """
-        )
+        """)
 
         # Create task_assignments table
-        await conn.execute(
-            """
+        await conn.execute("""
             CREATE TABLE IF NOT EXISTS task_assignments (
                 id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                 task_id UUID NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
@@ -74,12 +71,10 @@ async def ensure_task_tables() -> None:
                 assigned_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
                 CHECK (agent_response IN ('accept', 'refuse', 'suggest_alternative'))
             )
-        """
-        )
+        """)
 
         # Create task_results table
-        await conn.execute(
-            """
+        await conn.execute("""
             CREATE TABLE IF NOT EXISTS task_results (
                 id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                 task_id UUID NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
@@ -93,8 +88,7 @@ async def ensure_task_tables() -> None:
                 completed_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
                 CHECK (status IN ('completed', 'failed', 'partial'))
             )
-        """
-        )
+        """)
 
         # Create indexes for performance
         await conn.execute(

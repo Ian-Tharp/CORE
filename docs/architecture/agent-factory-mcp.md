@@ -10,7 +10,7 @@ The **current-state** reference for CORE's agent system: how an agent goes from 
 Agent config (DB: agents)  →  AgentFactoryService.get_agent()  →  AgentInstance (cached, 5-min TTL)
                                       │                                   ▲
                                       ├─ AgentMCPService.get_tools_for_agent()  (MCP tools, cached 5 min)
-                                      └─ ChatOpenAI(temp/top_p from traits) + create_react_agent()
+                                      └─ ChatOpenAI(temp/top_p from traits) + create_agent()
 Runtime: @mention in Communication Commons → AgentResponseService → factory → agent.ainvoke() → reply
 ```
 
@@ -33,7 +33,7 @@ Registered via `app.include_router(agents.router)` in `main.py`.
 
 ## Services & responsibilities
 
-- **`AgentFactoryService`** (`services/agent_factory_service.py`) — `get_agent(id)` returns a cached `AgentInstance` (5-min TTL) or builds one: load config → fetch MCP tools → create an LLM whose `temperature`/`top_p` are tuned from `personality_traits` → `create_react_agent(llm, tools)`. Singleton via `get_agent_factory()`.
+- **`AgentFactoryService`** (`services/agent_factory_service.py`) — `get_agent(id)` returns a cached `AgentInstance` (5-min TTL) or builds one: load config → fetch MCP tools → create an LLM whose `temperature`/`top_p` are tuned from `personality_traits` → `create_agent(llm, tools)`. Singleton via `get_agent_factory()`.
 - **`AgentMCPService`** (`services/agent_mcp_service.py`) — binds MCP tools of [configured servers](#configuring-mcp-servers-for-agents) via `MultiServerMCPClient` (stdio/HTTP/SSE), caches per-server tools 5 min, degrades gracefully when a server/command is unavailable. Calls that can change data are held unless the owner allows them ([rules and settings](action-confirmation.md#agents-that-use-mcp-tools)).
 - **`AgentRegistry`** (`services/agent_registry.py`) — lifecycle of *containerized* agent instances: register, heartbeat, task assignment/completion/refusal, stale detection (90s unhealthy / 5min lost), background monitor every 30s.
 - **`AgentResponseService`** (`services/agent_response_service.py`) — parses `@mentions`, loads the mentioned agents, builds channel context, invokes them in parallel, posts replies back to the Commons.

@@ -24,8 +24,7 @@ async def ensure_discord_tables() -> None:
     pool = await get_db_pool()
     async with pool.acquire() as conn:
         async with conn.transaction():
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS discord_bridge_config (
                     config_key VARCHAR(64) PRIMARY KEY,
                     enabled BOOLEAN DEFAULT FALSE,
@@ -38,11 +37,9 @@ async def ensure_discord_tables() -> None:
                     max_reconnect_attempts INTEGER DEFAULT 10,
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
-                """
-            )
+                """)
 
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS discord_channel_mappings (
                     discord_channel_id VARCHAR(255) PRIMARY KEY,
                     discord_channel_name VARCHAR(255),
@@ -55,23 +52,17 @@ async def ensure_discord_tables() -> None:
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
-                """
-            )
-            await conn.execute(
-                """
+                """)
+            await conn.execute("""
                 CREATE INDEX IF NOT EXISTS idx_discord_channel_mappings_core_channel
                 ON discord_channel_mappings(core_channel_id)
-                """
-            )
-            await conn.execute(
-                """
+                """)
+            await conn.execute("""
                 CREATE INDEX IF NOT EXISTS idx_discord_channel_mappings_guild
                 ON discord_channel_mappings(discord_guild_id)
-                """
-            )
+                """)
 
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS discord_message_links (
                     id SERIAL PRIMARY KEY,
                     core_message_id VARCHAR(255) NOT NULL,
@@ -87,29 +78,21 @@ async def ensure_discord_tables() -> None:
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     UNIQUE (discord_message_id, discord_channel_id)
                 )
-                """
-            )
-            await conn.execute(
-                """
+                """)
+            await conn.execute("""
                 CREATE INDEX IF NOT EXISTS idx_discord_message_links_core_message
                 ON discord_message_links(core_message_id)
-                """
-            )
-            await conn.execute(
-                """
+                """)
+            await conn.execute("""
                 CREATE INDEX IF NOT EXISTS idx_discord_message_links_core_channel
                 ON discord_message_links(core_channel_id)
-                """
-            )
-            await conn.execute(
-                """
+                """)
+            await conn.execute("""
                 CREATE INDEX IF NOT EXISTS idx_discord_message_links_created_at
                 ON discord_message_links(created_at DESC)
-                """
-            )
+                """)
 
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS discord_delivery_events (
                     id SERIAL PRIMARY KEY,
                     event_id VARCHAR(255) UNIQUE NOT NULL,
@@ -124,38 +107,27 @@ async def ensure_discord_tables() -> None:
                     metadata JSONB DEFAULT '{}',
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
-                """
-            )
-            await conn.execute(
-                """
+                """)
+            await conn.execute("""
                 CREATE INDEX IF NOT EXISTS idx_discord_delivery_events_status
                 ON discord_delivery_events(status)
-                """
-            )
-            await conn.execute(
-                """
+                """)
+            await conn.execute("""
                 CREATE INDEX IF NOT EXISTS idx_discord_delivery_events_direction
                 ON discord_delivery_events(direction)
-                """
-            )
-            await conn.execute(
-                """
+                """)
+            await conn.execute("""
                 CREATE INDEX IF NOT EXISTS idx_discord_delivery_events_created_at
                 ON discord_delivery_events(created_at DESC)
-                """
-            )
-            await conn.execute(
-                """
+                """)
+            await conn.execute("""
                 CREATE INDEX IF NOT EXISTS idx_discord_delivery_events_core_channel
                 ON discord_delivery_events(core_channel_id)
-                """
-            )
-            await conn.execute(
-                """
+                """)
+            await conn.execute("""
                 CREATE INDEX IF NOT EXISTS idx_discord_delivery_events_discord_channel
                 ON discord_delivery_events(discord_channel_id)
-                """
-            )
+                """)
 
     logger.info("Discord bridge tables ensured")
 
@@ -233,13 +205,11 @@ async def list_channel_mappings() -> List[Dict[str, Any]]:
     """List all stored Discord channel mappings."""
     pool = await get_db_pool()
     async with pool.acquire() as conn:
-        rows = await conn.fetch(
-            """
+        rows = await conn.fetch("""
             SELECT *
             FROM discord_channel_mappings
             ORDER BY discord_guild_name NULLS LAST, discord_channel_name NULLS LAST, discord_channel_id
-            """
-        )
+            """)
         return [_row_to_dict(row) for row in rows]
 
 
@@ -517,13 +487,11 @@ async def count_message_links_by_direction() -> Dict[str, int]:
     """Count message links grouped by direction."""
     pool = await get_db_pool()
     async with pool.acquire() as conn:
-        rows = await conn.fetch(
-            """
+        rows = await conn.fetch("""
             SELECT direction, COUNT(*) AS cnt
             FROM discord_message_links
             GROUP BY direction
-            """
-        )
+            """)
         return {row["direction"]: row["cnt"] for row in rows}
 
 
@@ -638,13 +606,11 @@ async def count_delivery_events_by_status() -> Dict[str, int]:
     """Count Discord delivery events grouped by status."""
     pool = await get_db_pool()
     async with pool.acquire() as conn:
-        rows = await conn.fetch(
-            """
+        rows = await conn.fetch("""
             SELECT status, COUNT(*) AS cnt
             FROM discord_delivery_events
             GROUP BY status
-            """
-        )
+            """)
         return {row["status"]: row["cnt"] for row in rows}
 
 
@@ -652,13 +618,11 @@ async def count_delivery_events_by_direction() -> Dict[str, int]:
     """Count Discord delivery events grouped by direction."""
     pool = await get_db_pool()
     async with pool.acquire() as conn:
-        rows = await conn.fetch(
-            """
+        rows = await conn.fetch("""
             SELECT direction, COUNT(*) AS cnt
             FROM discord_delivery_events
             GROUP BY direction
-            """
-        )
+            """)
         return {row["direction"]: row["cnt"] for row in rows}
 
 

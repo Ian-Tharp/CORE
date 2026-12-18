@@ -25,7 +25,6 @@ from datetime import datetime
 
 from app.config.mcp_servers import check_agent_servers
 
-
 # =============================================================================
 # NESTED MODELS (Building blocks for main models)
 # =============================================================================

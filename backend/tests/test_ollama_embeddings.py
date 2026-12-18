@@ -19,7 +19,6 @@ import httpx
 
 from app.services.ollama_embeddings import embed_texts_via_ollama, embed_texts_batch
 
-
 # ===========================================================================
 # Helpers
 # ===========================================================================

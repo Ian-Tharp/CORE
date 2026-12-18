@@ -20,7 +20,6 @@ import pytest
 
 from app.services.catalyst_service import CatalystService, CatalystSession, SessionPhase
 
-
 # ===========================================================================
 # Helpers
 # ===========================================================================

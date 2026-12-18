@@ -15,7 +15,6 @@ from app.services import knowledgebase_service as svc
 from app.repository import knowledgebase_repository as repo
 from app.auth import require_api_key
 
-
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/knowledgebase", tags=["knowledgebase"])
 

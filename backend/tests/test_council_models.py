@@ -28,7 +28,6 @@ from app.models.council_models import (
 from uuid import uuid4
 from datetime import datetime
 
-
 # ===========================================================================
 # Helpers
 # ===========================================================================
