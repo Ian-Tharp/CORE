@@ -1,10 +1,14 @@
 from contextlib import asynccontextmanager
+import base64
 import logging
 import os
+from typing import Optional
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect  # noqa: F401
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 
+from app.auth import VALID_API_KEYS, ensure_api_key
 from app.controllers import (
     chat,
     core_entry,
@@ -70,7 +74,7 @@ from app.repository import (
 
 
 from app.config.startup_validator import validate_startup_config
-from app.core.security import load_keys_from_db
+from app.core.security import load_keys_from_db, validate_api_key
 from app.core.logging_config import setup_logging
 
 setup_logging()
@@ -82,6 +86,8 @@ async def lifespan(app: FastAPI):
     """Manage the lifespan events of the FastAPI application."""
     logger.info("CORE System - Initializing...")
     try:
+        ensure_api_key()
+
         # Validate configuration before connecting to anything
         config_issues = validate_startup_config()
         config_errors = sum(1 for i in config_issues if i.severity.value == "error")
@@ -280,11 +286,12 @@ setup_middleware(app)
 # ---------------------------------------------------------------------------
 # Middleware
 # ---------------------------------------------------------------------------
-# Configurable allowed origins (default: local dev servers).
+# Configurable allowed origins (default: local dev servers and the packaged
+# desktop app, which is served from app://core).
 # Set CORE_ALLOWED_ORIGINS env var to a comma-separated list for production.
 ALLOWED_ORIGINS = os.getenv(
     "CORE_ALLOWED_ORIGINS",
-    "http://localhost:4200,http://localhost:8001,http://127.0.0.1:4200",
+    "http://localhost:4200,http://localhost:8001,http://127.0.0.1:4200,app://core",
 ).split(",")
 
 app.add_middleware(
@@ -300,6 +307,24 @@ from app.middleware.correlation import CorrelationIDMiddleware
 
 app.add_middleware(CorrelationIDMiddleware)
 
+
+def _allowed_hosts() -> list[str]:
+    """Names this server answers to, so a web page can't reach it through its own.
+
+    CORE_ALLOWED_HOSTS adds names ("*" allows all). Like the middleware, compare
+    without the port. "[::1]" then becomes "[", which lets in every IPv6 address.
+    That is safe: they are addresses, not domains. "core" and "core-backend" are
+    names of this service in Compose files; a website can't have either of them.
+    """
+    hosts = "localhost,127.0.0.1,[::1],core,core-backend,host.docker.internal,"
+    hosts += os.getenv("CORE_ALLOWED_HOSTS", "")
+    return [h.strip().lower().split(":")[0] for h in hosts.split(",") if h.strip()]
+
+
+app.add_middleware(
+    TrustedHostMiddleware, allowed_hosts=_allowed_hosts(), www_redirect=False
+)
+
 # TODO: Add /api/v1/ prefix when ready for versioned API
 
 
@@ -309,10 +334,49 @@ app.add_middleware(CorrelationIDMiddleware)
 def _ws_origin_allowed(websocket: WebSocket) -> bool:
     """CORS does not cover WebSockets, so apply the same origin list here.
 
-    Browsers always send Origin; agents and scripts usually don't and are let in.
+    This only stops other websites: anything but a browser can send any Origin.
     """
     origin = websocket.headers.get("origin")
     return origin is None or origin in ALLOWED_ORIGINS or "*" in ALLOWED_ORIGINS
+
+
+WS_PROTOCOL = "core"
+WS_KEY_PREFIX = "core.key."
+
+
+def _ws_key_valid(websocket: WebSocket) -> bool:
+    """Every WebSocket client needs a key, unless auth is off.
+
+    Browsers can't set headers on a WebSocket, so they offer the key as a
+    subprotocol (base64url, after WS_KEY_PREFIX) along with WS_PROTOCOL. Keys
+    are not accepted in the URL, which ends up in logs.
+    """
+    if os.getenv("CORE_AUTH_DISABLED", "").lower() == "true":
+        return True
+    key = websocket.headers.get("x-api-key")
+    for protocol in websocket.scope.get("subprotocols", []):
+        if not key and protocol.startswith(WS_KEY_PREFIX):
+            encoded = protocol.removeprefix(WS_KEY_PREFIX)
+            padding = "=" * (-len(encoded) % 4)
+            try:
+                key = base64.urlsafe_b64decode(encoded + padding).decode()
+            except ValueError:
+                return False
+    return bool(key) and (key in VALID_API_KEYS or validate_api_key(key) is not None)
+
+
+async def _ws_admit(websocket: WebSocket) -> bool:
+    """Close the connection, before accepting it, unless the client may connect."""
+    if _ws_origin_allowed(websocket) and _ws_key_valid(websocket):
+        return True
+    await websocket.close(code=1008)
+    return False
+
+
+def _ws_protocol(websocket: WebSocket) -> Optional[str]:
+    """The subprotocol to answer with: browsers require one of those they offered."""
+    offered = websocket.scope.get("subprotocols", [])
+    return WS_PROTOCOL if WS_PROTOCOL in offered else None
 
 
 # ---------------------------------------------------------------------------
@@ -329,11 +393,10 @@ async def websocket_endpoint(websocket: WebSocket, instance_id: str):
     - Typing indicators
     - Read receipts
     """
-    if not _ws_origin_allowed(websocket):
-        await websocket.close(code=1008)
+    if not await _ws_admit(websocket):
         return
 
-    await manager.connect(instance_id, websocket)
+    await manager.connect(instance_id, websocket, _ws_protocol(websocket))
 
     try:
         while True:
@@ -412,11 +475,10 @@ async def websocket_agent_endpoint(websocket: WebSocket, agent_id: str):
     - Receive task assignments and configuration updates
     - Gracefully deregister on shutdown
     """
-    if not _ws_origin_allowed(websocket):
-        await websocket.close(code=1008)
+    if not await _ws_admit(websocket):
         return
 
-    await agent_websocket_endpoint(websocket, agent_id)
+    await agent_websocket_endpoint(websocket, agent_id, _ws_protocol(websocket))
 
 
 # ---------------------------------------------------------------------------

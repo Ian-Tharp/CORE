@@ -50,7 +50,10 @@ describe('McpRegistryComponent', () => {
   });
 
   it('should load the MCP registry from the CORE backend', async () => {
-    // Arrange / Act
+    // Arrange
+    localStorage.setItem('core_api_key', 'my-key');
+
+    // Act
     await component.loadRegistry();
 
     // Assert
@@ -58,7 +61,7 @@ describe('McpRegistryComponent', () => {
       'http://localhost:8001/mcp/registry',
       expect.objectContaining({
         headers: {
-          'X-API-Key': 'core_dev_key'
+          'X-API-Key': 'my-key'
         }
       })
     );

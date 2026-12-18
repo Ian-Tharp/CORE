@@ -1,6 +1,7 @@
 import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { AppConfigService } from '../../services/config/app-config.service';
+import { EngineService } from '../../services/engine/engine.service';
 import {
   SystemMonitorService,
   SystemResources
@@ -34,18 +35,18 @@ const EMPTY_RESOURCES: SystemResources = {
 /**
  * Reactive store for the command deck. Streams system resources over SSE
  * (`/system/resources/stream`) and exposes them as signals. Falls back to
- * HTTP polling when `EventSource` is unavailable (e.g. SSR/test) or the
- * stream errors, so the UI stays live without busy-polling in the happy path.
+ * HTTP polling when the stream fails or ends, so the UI stays live without busy-polling in the happy path.
  */
 @Injectable({ providedIn: 'root' })
 export class DashboardStore implements OnDestroy {
   private readonly _config = inject(AppConfigService);
+  private readonly _engine = inject(EngineService);
   private readonly _monitor = inject(SystemMonitorService);
 
   private readonly _resources = signal<SystemResources>(EMPTY_RESOURCES);
   private readonly _feedStatus = signal<FeedStatus>('connecting');
 
-  private _eventSource: EventSource | null = null;
+  private _streamSub: Subscription | null = null;
   private _pollSub: Subscription | null = null;
   private _started = false;
 
@@ -97,18 +98,13 @@ export class DashboardStore implements OnDestroy {
     }
     this._started = true;
 
-    if (typeof EventSource === 'undefined') {
-      this._startPolling();
-      return;
-    }
-
     this._connectStream();
   }
 
   /** Tear down the active feed. */
   public stop(): void {
-    this._eventSource?.close();
-    this._eventSource = null;
+    this._streamSub?.unsubscribe();
+    this._streamSub = null;
     this._pollSub?.unsubscribe();
     this._pollSub = null;
     this._started = false;
@@ -121,25 +117,15 @@ export class DashboardStore implements OnDestroy {
   private _connectStream(): void {
     this._feedStatus.set('connecting');
     const url = `${this._config.apiBaseUrl}/system/resources/stream`;
-    const source = new EventSource(url);
-
-    source.onmessage = (event: MessageEvent<string>) => {
-      try {
-        const data = JSON.parse(event.data) as SystemResources;
-        this._resources.set(data);
+    // Not EventSource: it can't send the API key header.
+    this._streamSub = this._engine.streamEvents<SystemResources>(url).subscribe({
+      next: (resources) => {
+        this._resources.set(resources);
         this._feedStatus.set('live');
-      } catch {
-        // Ignore malformed frames; the next frame will recover.
-      }
-    };
-
-    source.onerror = () => {
-      source.close();
-      this._eventSource = null;
-      this._startPolling();
-    };
-
-    this._eventSource = source;
+      },
+      error: () => this._startPolling(),
+      complete: () => this._startPolling()
+    });
   }
 
   private _startPolling(): void {

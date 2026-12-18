@@ -151,7 +151,7 @@ ENV_VARS: List[EnvVarSpec] = [
     EnvVarSpec(
         name="CORE_API_KEY",
         description="Primary API key for CORE endpoints",
-        required=False,  # auto-generated if missing
+        required=False,  # created in backend/.env if missing
         sensitive=True,
         category="auth",
     ),
@@ -196,7 +196,13 @@ ENV_VARS: List[EnvVarSpec] = [
     EnvVarSpec(
         name="CORE_ALLOWED_ORIGINS",
         description="CORS allowed origins (comma-separated)",
-        default="http://localhost:4200,http://localhost:8001",
+        default="http://localhost:4200,http://localhost:8001,"
+        "http://127.0.0.1:4200,app://core",
+        category="application",
+    ),
+    EnvVarSpec(
+        name="CORE_ALLOWED_HOSTS",
+        description="More host names the backend answers to (comma-separated)",
         category="application",
     ),
     EnvVarSpec(
@@ -279,7 +285,7 @@ def validate_startup_config() -> List[ConfigIssue]:
 
             # Show the effective value
             if spec.sensitive:
-                display = _mask_value(effective) if effective else "(empty)"
+                display = "(set)" if effective else "(empty)"
             else:
                 display = effective or "(empty)"
 
@@ -322,8 +328,18 @@ def validate_startup_config() -> List[ConfigIssue]:
             logger.info("  · Rate limiting disabled (dev mode)")
 
     if not os.getenv("CORE_API_KEY"):
+        logger.warning("  ⚠ No CORE_API_KEY set — requests that need one will fail")
+    elif os.getenv("CORE_API_KEY") == "core_dev_key":
+        issues.append(
+            ConfigIssue(
+                severity=Severity.WARN,
+                category="security",
+                message="CORE_API_KEY is the old published default, so anyone knows it",
+            )
+        )
         logger.warning(
-            "  ⚠ No CORE_API_KEY set — auto-generated key in use (not persisted)"
+            "  ⚠ CORE_API_KEY is the old published default — remove it from your "
+            ".env files to get a key of your own"
         )
 
     has_cloud = bool(os.getenv("OPENAI_API_KEY") or os.getenv("ANTHROPIC_API_KEY"))

@@ -115,6 +115,9 @@ docker compose up -d
 #   Redis          → localhost:6379
 ```
 
+> **API key:** on its first start the backend saves a key as `CORE_API_KEY` in `backend/.env`. The UI
+> asks for it once; scripts send it as `X-API-Key`.
+
 > **Local models & optional services:** CORE defaults to **LM Studio** as its local provider
 > (`CORE_LOCAL_PROVIDER`, reached at `host.docker.internal:1234`). The `ollama` and `n8n`
 > containers are **opt-in** via compose profiles — e.g. `docker compose --profile ollama up -d`.

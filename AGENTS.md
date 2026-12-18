@@ -104,6 +104,7 @@ All docs live in `docs/` — see [`docs/README.md`](docs/README.md) for the full
 - Self-hosted, local-first, offline-capable
 - CORE is a neutral cognitive kernel, not a persona
 - Backend uses FastAPI lifespan events for initialization/shutdown
+- **API access:** the backend answers only to known hosts, and every WebSocket needs a key (`docs/deployment/docker.md`). Tests of `app.main` need `TestClient(app, headers={"host": "localhost"})`. Never let `ng serve` serve a secret: its CORS setting accepts every origin.
 - **LangChain upgrades** change behavior without import errors. `tests/test_agent_run_contract.py` and `tests/test_mcp_write_guard.py` pin what agents rely on. Read replies with `message.text`, not `.content` (it can be a list of blocks), and give every `create_agent` a `ModelCallLimitMiddleware` (it has no useful limit itself).
 - Declare in `backend/pyproject.toml` the packages that `app/` imports or the Dockerfile runs, unless a declared package is built on them (FastAPI on pydantic). uvicorn and python-multipart once came in only through an unused package.
 - CORS allows `http://localhost:4200` in development

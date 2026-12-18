@@ -12,6 +12,9 @@ services:
     environment:
       - PYTHONPATH=/app
       - CORE_ENV=production
+      - CORE_API_KEY=${CORE_API_KEY:?Set CORE_API_KEY in the root .env file}
+      # Host names the backend is reached by, such as core.example.com
+      - CORE_ALLOWED_HOSTS=${CORE_ALLOWED_HOSTS:-}
       - DATABASE_URL=postgresql://core_user:core_password@postgres:5432/core_db
       - REDIS_URL=redis://redis:6379
     volumes:

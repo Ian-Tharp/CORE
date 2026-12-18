@@ -11,6 +11,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from pydantic import BaseModel, Field
 
+from auth import get_current_user, is_trusted
 from mcp_client_manager import MCPClientManager, MCPRequest, MCPResponse
 
 # Initialize router
@@ -50,26 +51,16 @@ class ServerCapability(BaseModel):
     status: str
 
 
-# Dependency to get current user
-# This should be replaced with your actual authentication dependency
-async def get_current_user():
-    """Get the current authenticated user."""
-    # Placeholder - replace with actual auth logic
-    return {"user_id": "test-user-123"}
-
-
 # Routes
 @router.post("/initialize")
 async def initialize_user_session(
     background_tasks: BackgroundTasks,
-    user: Dict = Depends(get_current_user)
+    user_id: str = Depends(get_current_user)
 ):
     """
     Initialize MCP session for the current user.
     Loads user's enabled servers and prepares connections.
     """
-    user_id = user["user_id"]
-    
     # Initialize in background to avoid blocking
     background_tasks.add_task(
         client_manager.initialize_user_servers,
@@ -84,13 +75,11 @@ async def initialize_user_session(
 
 @router.get("/discover", response_model=ToolDiscoveryResponse)
 async def discover_available_tools(
-    user: Dict = Depends(get_current_user)
+    user_id: str = Depends(get_current_user)
 ):
     """
     Discover all available tools across user's enabled MCP servers.
     """
-    user_id = user["user_id"]
-    
     # Ensure user servers are initialized
     if user_id not in client_manager._user_servers:
         await client_manager.initialize_user_servers(user_id)
@@ -109,13 +98,11 @@ async def discover_available_tools(
 @router.post("/call", response_model=MCPResponse)
 async def call_mcp_tool(
     request: ToolCallRequest,
-    user: Dict = Depends(get_current_user)
+    user_id: str = Depends(get_current_user)
 ):
     """
     Call a specific tool on an MCP server.
     """
-    user_id = user["user_id"]
-    
     # Ensure user servers are initialized
     if user_id not in client_manager._user_servers:
         await client_manager.initialize_user_servers(user_id)
@@ -143,13 +130,11 @@ async def call_mcp_tool(
 @router.post("/batch-call", response_model=List[MCPResponse])
 async def batch_call_tools(
     request: BatchToolCallRequest,
-    user: Dict = Depends(get_current_user)
+    user_id: str = Depends(get_current_user)
 ):
     """
     Execute multiple tool calls in parallel across different MCP servers.
     """
-    user_id = user["user_id"]
-    
     # Ensure user servers are initialized
     if user_id not in client_manager._user_servers:
         await client_manager.initialize_user_servers(user_id)
@@ -175,13 +160,11 @@ async def batch_call_tools(
 
 @router.get("/capabilities", response_model=List[ServerCapability])
 async def get_server_capabilities(
-    user: Dict = Depends(get_current_user)
+    user_id: str = Depends(get_current_user)
 ):
     """
     Get detailed capabilities of all user's enabled MCP servers.
     """
-    user_id = user["user_id"]
-    
     # Ensure user servers are initialized
     if user_id not in client_manager._user_servers:
         await client_manager.initialize_user_servers(user_id)
@@ -212,13 +195,11 @@ async def get_server_capabilities(
 @router.post("/health-check/{server_id}")
 async def check_server_health(
     server_id: UUID,
-    user: Dict = Depends(get_current_user)
+    user_id: str = Depends(get_current_user)
 ):
     """
     Perform health check on a specific MCP server.
     """
-    user_id = user["user_id"]
-    
     # Check if user has access to this server
     if not client_manager._user_has_access(user_id, str(server_id)):
         raise HTTPException(
@@ -244,7 +225,11 @@ async def websocket_endpoint(websocket: WebSocket):
     """
     WebSocket endpoint for real-time MCP tool streaming.
     Useful for long-running tools or tools that produce streaming output.
+    Like the other routes, it needs the service key; messages name the user.
     """
+    if not is_trusted(websocket):
+        await websocket.close(code=1008)
+        return
     await websocket.accept()
     
     try:

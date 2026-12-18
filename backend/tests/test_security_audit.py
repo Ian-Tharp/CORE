@@ -160,10 +160,12 @@ def test_endpoint_requires_api_key(monkeypatch, method, path):
 
 
 @pytest.mark.parametrize("path", ["/ws/audit", "/ws/agent/audit"])
-def test_websocket_checks_browser_origin(path):
+def test_websocket_checks_browser_origin(path, monkeypatch):
+    """Also with auth off, when it is the only check."""
     from app.main import app
 
-    client = TestClient(app)
+    monkeypatch.setenv("CORE_AUTH_DISABLED", "true")
+    client = TestClient(app, headers={"host": "localhost"})
     with pytest.raises(WebSocketDisconnect) as exc:
         with client.websocket_connect(path, headers={"origin": "https://evil.test"}):
             pass

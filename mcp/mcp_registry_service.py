@@ -10,7 +10,7 @@ from enum import Enum
 from typing import List, Optional, Dict, Any
 from uuid import UUID, uuid4
 
-from fastapi import FastAPI, HTTPException, Depends, Query
+from fastapi import APIRouter, FastAPI, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, HttpUrl
 from sqlalchemy import create_engine, Column, String, DateTime, Boolean, JSON, ForeignKey
@@ -18,6 +18,7 @@ from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, Session, relationship
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 
+from auth import get_current_user, require_service
 from config import settings, get_database_url
 
 # Database setup
@@ -156,13 +157,8 @@ def get_db():
     finally:
         db.close()
 
-# Placeholder for user authentication
-def get_current_user(user_id: str = Query(..., description="User ID from auth system")):
-    """
-    Placeholder for actual authentication.
-    In production, this would validate JWT tokens or session.
-    """
-    return user_id
+# Everything except the health check needs the service key
+router = APIRouter(dependencies=[Depends(require_service)])
 
 # Health check endpoint
 @app.get("/health")
@@ -170,7 +166,7 @@ async def health_check():
     return {"status": "healthy", "service": "mcp-registry"}
 
 # CRUD Operations for MCP Servers
-@app.post("/servers", response_model=MCPServerResponse)
+@router.post("/servers", response_model=MCPServerResponse)
 async def create_server(
     server: MCPServerCreate,
     db: Session = Depends(get_db)
@@ -186,7 +182,7 @@ async def create_server(
     db.refresh(db_server)
     return db_server
 
-@app.get("/servers", response_model=List[MCPServerResponse])
+@router.get("/servers", response_model=List[MCPServerResponse])
 async def list_servers(
     skip: int = 0,
     limit: int = 100,
@@ -205,7 +201,7 @@ async def list_servers(
     servers = query.offset(skip).limit(limit).all()
     return servers
 
-@app.get("/servers/{server_id}", response_model=MCPServerResponse)
+@router.get("/servers/{server_id}", response_model=MCPServerResponse)
 async def get_server(
     server_id: UUID,
     db: Session = Depends(get_db)
@@ -216,7 +212,7 @@ async def get_server(
         raise HTTPException(status_code=404, detail="Server not found")
     return server
 
-@app.patch("/servers/{server_id}", response_model=MCPServerResponse)
+@router.patch("/servers/{server_id}", response_model=MCPServerResponse)
 async def update_server(
     server_id: UUID,
     server_update: MCPServerUpdate,
@@ -236,7 +232,7 @@ async def update_server(
     db.refresh(server)
     return server
 
-@app.delete("/servers/{server_id}")
+@router.delete("/servers/{server_id}")
 async def delete_server(
     server_id: UUID,
     db: Session = Depends(get_db)
@@ -251,7 +247,7 @@ async def delete_server(
     return {"message": "Server deleted successfully"}
 
 # User-specific server configurations
-@app.post("/users/servers", response_model=UserServerConfigResponse)
+@router.post("/users/servers", response_model=UserServerConfigResponse)
 async def configure_user_server(
     config: UserServerConfigCreate,
     user_id: str = Depends(get_current_user),
@@ -288,7 +284,7 @@ async def configure_user_server(
     db.refresh(db_config)
     return db_config
 
-@app.get("/users/servers", response_model=List[UserServerConfigResponse])
+@router.get("/users/servers", response_model=List[UserServerConfigResponse])
 async def list_user_servers(
     user_id: str = Depends(get_current_user),
     enabled_only: bool = True,
@@ -304,7 +300,7 @@ async def list_user_servers(
     return configs
 
 # Server health monitoring endpoint
-@app.post("/servers/{server_id}/health-check")
+@router.post("/servers/{server_id}/health-check")
 async def check_server_health(
     server_id: UUID,
     db: Session = Depends(get_db)
@@ -329,7 +325,7 @@ async def check_server_health(
     }
 
 # Batch operations for efficiency
-@app.post("/servers/batch-health-check")
+@router.post("/servers/batch-health-check")
 async def batch_health_check(
     db: Session = Depends(get_db)
 ):
@@ -351,6 +347,8 @@ async def batch_health_check(
     db.commit()
     return {"checked": len(results), "results": results}
 
+app.include_router(router)
+
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host=settings.host, port=settings.port)

@@ -1,12 +1,16 @@
 """System monitoring controller for real-time resource tracking."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 import psutil
 from typing import Dict, List
 import asyncio
 
-router = APIRouter(prefix="/system", tags=["system"])
+from app.auth import require_api_key
+
+router = APIRouter(
+    prefix="/system", tags=["system"], dependencies=[Depends(require_api_key)]
+)
 
 
 class SystemResources(BaseModel):

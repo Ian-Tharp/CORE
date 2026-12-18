@@ -11,12 +11,16 @@ describe('EngineService streaming', () => {
   const original = { fetch: globalThis.fetch, decoder: globalThis.TextDecoder };
 
   beforeEach(() => {
+    localStorage.setItem('core_api_key', 'my-key');
     fetchMock = jest.fn();
     Object.assign(globalThis, { fetch: fetchMock, TextDecoder });
     TestBed.configureTestingModule({ providers: [provideHttpClient()] });
     service = TestBed.inject(EngineService);
   });
-  afterEach(() => Object.assign(globalThis, { fetch: original.fetch, TextDecoder: original.decoder }));
+  afterEach(() => {
+    localStorage.clear();
+    Object.assign(globalThis, { fetch: original.fetch, TextDecoder: original.decoder });
+  });
 
   /** A response body that arrives in `size`-byte reads. */
   function respond(text: string, size: number) {
@@ -43,7 +47,7 @@ describe('EngineService streaming', () => {
     expect(url).toMatch(/\/engine\/runs\/run-1\/approve$/);
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body)).toEqual({ approved_actions: ['digest-1'] });
-    expect(init.headers['X-API-Key']).toBeTruthy();
+    expect(init.headers['X-API-Key']).toBe('my-key');
   });
 
   it('reports why the server refused', async () => {
