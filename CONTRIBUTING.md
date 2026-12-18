@@ -21,6 +21,7 @@ docker compose up -d
 # Backend available at http://localhost:8001
 # Frontend available at http://localhost:4200
 # API docs at http://localhost:8001/docs
+# The UI asks once for the API key: CORE_API_KEY in backend/.env
 ```
 
 ### Local Development (without Docker)

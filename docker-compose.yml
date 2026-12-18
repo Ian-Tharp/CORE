@@ -14,8 +14,10 @@ services:
       - CORE_ENV=development
       - OPENAI_API_KEY=${OPENAI_API_KEY}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
-      - CORE_API_KEY=${CORE_API_KEY:-core_dev_key}
-      - CORE_AUTH_DISABLED=${CORE_AUTH_DISABLED:-true}
+      # Without a key, the backend creates one in backend/.env on its first start.
+      # Values in backend/.env win over these. See docs/deployment/docker.md.
+      - CORE_API_KEY=${CORE_API_KEY:-}
+      - CORE_AUTH_DISABLED=${CORE_AUTH_DISABLED:-false}
       - CORE_RATE_LIMIT_DISABLED=${CORE_RATE_LIMIT_DISABLED:-true}
       - OLLAMA_BASE_URL=http://ollama:11434
       # LM Studio (optional local provider) — see docs/deployment/local-llm-providers.md

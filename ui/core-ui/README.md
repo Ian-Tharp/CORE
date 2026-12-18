@@ -18,12 +18,9 @@ Electron downloads its binary the first time it runs, not during `npm install`.
 unpacked app, run `npm run build:electron` and then
 `npx electron-builder --dir --publish never`.
 
-The packaged app is served from `app://core`. The backend refuses that origin
-by default, so start it with `app://core` added to `CORE_ALLOWED_ORIGINS`:
-
-```
-CORE_ALLOWED_ORIGINS=http://localhost:4200,http://localhost:8001,http://127.0.0.1:4200,app://core
-```
+The packaged app is served from `app://core`, which the backend allows by
+default. If you set `CORE_ALLOWED_ORIGINS`, include `app://core` in it. The app
+asks for the backend's API key the first time it opens.
 
 ## Electron shell rules
 

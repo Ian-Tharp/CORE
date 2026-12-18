@@ -7,10 +7,20 @@ This document describes the WebSocket event schema for real-time CORE updates. E
 Connect to the WebSocket endpoint:
 
 ```
-ws://localhost:8000/ws/{instance_id}
+ws://localhost:8001/ws/{instance_id}
 ```
 
 Where `instance_id` is a unique identifier for your client session.
+
+Every client needs an API key, here and on `/ws/agent/{agent_id}`; without one the connection is
+refused. Don't put the key in the URL: it is not accepted there.
+
+- **Scripts and agents** send the `X-API-Key` header.
+- **Browsers** can't set headers on a WebSocket, so they offer two subprotocols: `core`, and
+  `core.key.` followed by the key in base64url without padding. The server answers with `core`.
+
+Connections that send an `Origin` header must also come from `CORE_ALLOWED_ORIGINS`. That only keeps
+other websites out; the key is what identifies a client.
 
 ## Event Structure
 

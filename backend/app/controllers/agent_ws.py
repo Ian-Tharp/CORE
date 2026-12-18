@@ -53,9 +53,11 @@ class AgentWebSocketManager:
         # Track connection metadata
         self.connection_metadata: Dict[str, Dict[str, Any]] = {}
 
-    async def connect(self, agent_id: str, websocket: WebSocket):
+    async def connect(
+        self, agent_id: str, websocket: WebSocket, subprotocol: Optional[str] = None
+    ):
         """Accept agent WebSocket connection."""
-        await websocket.accept()
+        await websocket.accept(subprotocol=subprotocol)
         self.agent_connections[agent_id] = websocket
         self.connection_metadata[agent_id] = {
             "connected_at": datetime.utcnow(),
@@ -328,7 +330,9 @@ class AgentWebSocketManager:
 agent_ws_manager = AgentWebSocketManager()
 
 
-async def agent_websocket_endpoint(websocket: WebSocket, agent_id: str):
+async def agent_websocket_endpoint(
+    websocket: WebSocket, agent_id: str, subprotocol: Optional[str] = None
+):
     """
     WebSocket endpoint for agent communication.
 
@@ -337,8 +341,9 @@ async def agent_websocket_endpoint(websocket: WebSocket, agent_id: str):
     Args:
         websocket: WebSocket connection
         agent_id: Agent identifier (typically container ID or assigned ID)
+        subprotocol: WebSocket subprotocol to accept, if the client offered one
     """
-    await agent_ws_manager.connect(agent_id, websocket)
+    await agent_ws_manager.connect(agent_id, websocket, subprotocol)
 
     try:
         while True:

@@ -55,6 +55,9 @@ FastAPI routes that can be mounted in your main application to provide:
 cd mcp
 pip install -r requirements.txt
 
+# Callers need this key (see "Environment Configuration")
+export MCP_SECRET_KEY=$(openssl rand -hex 32)
+
 # Run the registry service
 uvicorn mcp_registry_service:app --reload
 
@@ -86,12 +89,25 @@ docker-compose up -d
 Settings are the fields in `config.py`. Set them in `mcp/.env` or the environment with the prefix
 `MCP_`, for example `MCP_DATABASE_URL`.
 
+`MCP_SECRET_KEY` is required: without it, every request except `/health` gets a 503. Docker Compose
+reads it from `mcp/.env`:
+```bash
+echo "MCP_SECRET_KEY=$(openssl rand -hex 32)" >> .env
+```
+
+Callers send the key as `Authorization: Bearer <MCP_SECRET_KEY>` and name the user they act for in
+`user_id`. The key stands for a trusted service, which can act for any user, so keep it out of
+browsers. `MCPClientManager` sends it when it runs with the same `MCP_SECRET_KEY`. Browser access is
+off: `MCP_CORS_ORIGINS` (a JSON list) allows origins. `python mcp_registry_service.py` listens on
+`MCP_HOST`, by default 127.0.0.1.
+
 ## API Usage
 
 ### Register a New MCP Server
 
 ```bash
 curl -X POST http://localhost:8000/servers \
+  -H "Authorization: Bearer $MCP_SECRET_KEY" \
   -H "Content-Type: application/json" \
   -d '{
     "name": "Weather MCP Server",
@@ -112,13 +128,14 @@ curl -X POST http://localhost:8000/servers \
 ### List All Servers
 
 ```bash
-curl http://localhost:8000/servers
+curl http://localhost:8000/servers -H "Authorization: Bearer $MCP_SECRET_KEY"
 ```
 
 ### Configure User Access
 
 ```bash
-curl -X POST http://localhost:8000/users/servers?user_id=user123 \
+curl -X POST "http://localhost:8000/users/servers?user_id=user123" \
+  -H "Authorization: Bearer $MCP_SECRET_KEY" \
   -H "Content-Type: application/json" \
   -d '{
     "server_id": "uuid-here",
@@ -129,20 +146,25 @@ curl -X POST http://localhost:8000/users/servers?user_id=user123 \
 ## Integration with Main Application
 
 The CORE backend does not use this folder; its agents use the servers in
-`backend/app/config/mcp_servers.py`. The routes below have placeholder authentication, so add real
-authentication before you mount them anywhere. With `mcp/` on `sys.path`:
+`backend/app/config/mcp_servers.py`. The routes below accept services that have `MCP_SECRET_KEY`. To
+open them to your own signed-in users, put your sign-in in place of `get_current_user`. With `mcp/`
+on `sys.path`:
 
 ```python
 from fastapi import FastAPI
+from auth import get_current_user
 from mcp_integration_routes import router as mcp_router
 
 app = FastAPI()
 
 # Mount MCP routes
 app.include_router(mcp_router)
+
+# Your dependency; it returns the ID of the signed-in user
+app.dependency_overrides[get_current_user] = your_current_user_id
 ```
 
-Then from your Angular frontend, you can:
+The WebSocket `/mcp/stream` always needs the service key. Then from your Angular frontend, you can:
 
 1. **Discover available tools**:
 ```typescript
@@ -211,10 +233,12 @@ if __name__ == "__main__":
 
 ```bash
 # Check all server health
-curl -X POST http://localhost:8000/servers/batch-health-check
+curl -X POST http://localhost:8000/servers/batch-health-check \
+  -H "Authorization: Bearer $MCP_SECRET_KEY"
 
 # Check specific server
-curl -X POST http://localhost:8000/servers/{server_id}/health-check
+curl -X POST http://localhost:8000/servers/{server_id}/health-check \
+  -H "Authorization: Bearer $MCP_SECRET_KEY"
 ```
 
 ### Database Schema
@@ -223,7 +247,7 @@ The service creates missing tables when it starts. There are no migrations.
 
 ## Security Considerations
 
-1. **Authentication**: Implement proper JWT/session authentication
+1. **Authentication**: Services use `MCP_SECRET_KEY`; end users need your own sign-in
 2. **Authorization**: Validate user access to servers
 3. **Input Validation**: All inputs are validated with Pydantic
 4. **Rate Limiting**: Configure based on your needs

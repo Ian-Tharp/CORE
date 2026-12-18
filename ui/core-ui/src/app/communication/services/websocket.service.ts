@@ -72,6 +72,7 @@ export class WebSocketService {
 
     this.socket$ = webSocket<WebSocketMessage>({
       url: wsUrl,
+      protocol: this.webSocketProtocols(),
       openObserver: {
         next: () => {
           console.log('WebSocket connected');
@@ -347,5 +348,14 @@ export class WebSocketService {
       wsBase = wsBase.slice(0, -1);
     }
     return `${wsBase}/ws/${instanceId}`;
+  }
+
+  /**
+   * Browsers can't set headers on a WebSocket, so the API key goes along as a
+   * subprotocol (base64url). Never put it in the URL: URLs end up in logs.
+   */
+  private webSocketProtocols(): string[] {
+    const key = btoa(this.config.apiKey).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return key ? ['core', `core.key.${key}`] : ['core'];
   }
 }

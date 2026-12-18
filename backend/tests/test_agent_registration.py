@@ -45,7 +45,7 @@ class MockWebSocket:
         self.accepted = False
         self.closed = False
 
-    async def accept(self):
+    async def accept(self, subprotocol=None):
         self.accepted = True
 
     async def send_json(self, data: Dict[str, Any]):

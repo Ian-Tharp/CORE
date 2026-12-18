@@ -97,6 +97,32 @@ Two `.env` files are used:
   `ANTHROPIC_API_KEY`, `CORE_API_KEY`, etc. The backend's `load_dotenv(override=True)` makes
   these win over compose-injected values.
 
+### API key and access
+
+Requests need an API key. If none is set, the backend creates one on its first start and adds it to
+`backend/.env` as `CORE_API_KEY`. It never replaces an existing key or other lines, and the log names
+the file but never shows the key. The first time you open the UI, it asks for the key: copy the value
+from `backend/.env`. Scripts send it in the `X-API-Key` header.
+
+To use your own key, set `CORE_API_KEY` in `backend/.env`, or in the environment if the file has no
+such line. If the file can't be written, the log says so and requests are refused until you set a key.
+`docker-compose.prod.yml` doesn't start without `CORE_API_KEY` in the root `.env`.
+
+**Where the UI keeps the key:** in the browser's `localStorage`, so you enter it once per browser
+(the desktop app has its own storage). It is stored unencrypted: any script that runs in the UI's
+origin, and anyone who can use that browser profile, can read it. A cookie would not fit, because the
+UI and the backend are separate origins and the key goes in a header. On a shared computer, use a
+private window or delete the site data of `localhost:4200` afterwards. If you change the key, the UI
+asks for the new one.
+
+Set these in `backend/.env` too:
+
+| Variable | Use |
+|----------|-----|
+| `CORE_ALLOWED_HOSTS` | More host names or addresses the backend answers to, such as `core.lan,192.168.1.20`. Always allowed: `localhost`, `127.0.0.1`, `[::1]`, `core`, `core-backend`, `host.docker.internal`. Others get a 400. `*` turns the check off. |
+| `CORE_ALLOWED_ORIGINS` | Replaces the list of web origins that may call the backend. The default covers the UI on port 4200 and the desktop app (`app://core`). |
+| `CORE_AUTH_DISABLED` | `true` turns off the key check of the admin and audit routes and of WebSockets. Most other routes need the key regardless. Only for a machine nobody else can reach. |
+
 The agent's file and git tools work in `data/workspace` (in the `backend-data` volume). Set
 `CORE_WORKSPACE_DIR` to use another folder. Don't point it at CORE's own source or at a folder
 that holds secrets: the model can read and overwrite files there.

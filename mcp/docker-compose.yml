@@ -9,7 +9,8 @@ services:
     environment:
       - MCP_DATABASE_URL=postgresql://mcp:mcp_password@postgres:5432/mcp_registry
       - MCP_REDIS_URL=redis://redis:6379
-      - MCP_SECRET_KEY=${MCP_SECRET_KEY:-your-secret-key-here}
+      # Required: the registry refuses every request until this is set
+      - MCP_SECRET_KEY=${MCP_SECRET_KEY:-}
       - MCP_DEBUG=${MCP_DEBUG:-false}
       - MCP_WORKERS=4
     depends_on:

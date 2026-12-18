@@ -3,6 +3,40 @@
 
 ---
 
+## Session: December 18, 2026 — Secure defaults
+
+### A new install has its own API key
+`docker compose up` no longer starts with authentication off or with a published key. The backend
+creates a key on its first start, saves it in `backend/.env`, and the UI asks for it once. WebSocket
+clients and `/system/resources` need the key too, the backend answers only to known host names, and
+the desktop app's origin (`app://core`) is allowed by default.
+
+**Upgrade notes** (details in `docs/deployment/docker.md`):
+- Start the backend, then copy `CORE_API_KEY` from `backend/.env` into the UI when it asks. If you
+  already set a key, it keeps working. If it is `core_dev_key`, remove it: that key is public.
+- ATLAS, scripts, n8n workflows and other clients must send the value of `CORE_API_KEY` as
+  `X-API-Key`. The old default, `core_dev_key`, does not work on a new install. Agents and scripts on
+  `/ws/...` send the same header.
+- Containers that CORE starts for agents don't get the key, because with it an agent could approve its
+  own writes. Code in them that uses `/ws/agent/...` without a key is now refused.
+- To reach the backend by another name or address, add it to `CORE_ALLOWED_HOSTS` in `backend/.env`.
+- `docker-compose.prod.yml` needs `CORE_API_KEY` in the root `.env`. If a reverse proxy passes on the
+  public host name, also set `CORE_ALLOWED_HOSTS` there; until then, requests get a 400.
+- `CORE_AUTH_DISABLED=true` in `backend/.env` brings back the old behavior of the admin and audit
+  routes and of WebSockets. Most other routes have always needed a key and still do.
+- A key that is set only in `backend/.env` now works on all routes.
+**Status:** ✅ Complete
+
+### The MCP registry verifies its callers
+Every request to the registry in `mcp/`, except `/health`, needs `MCP_SECRET_KEY` as a bearer token.
+Other origins are no longer allowed, and `python mcp_registry_service.py` listens on 127.0.0.1.
+
+**Upgrade note:** set `MCP_SECRET_KEY` (the old default counts as not set) and send it from your
+callers. `MCP_CORS_ORIGINS` and `MCP_HOST` widen access. See `mcp/README.md`.
+**Status:** ✅ Complete
+
+---
+
 ## Session: December 18, 2026 — MCP registry installs and runs again
 
 ### `mcp/` has current packages and a CI check

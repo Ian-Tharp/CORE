@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { DashboardStore } from './dashboard.store';
 import { AppConfigService } from '../../services/config/app-config.service';
+import { EngineService } from '../../services/engine/engine.service';
 import {
   SystemMonitorService,
   SystemResources
@@ -24,6 +25,7 @@ const SAMPLE: SystemResources = {
 
 describe('DashboardStore', () => {
   let store: DashboardStore;
+  let engine: { streamEvents: jest.Mock };
   let monitor: {
     getSystemResourcesPolling: jest.Mock;
     getNetworkActivityPercentage: jest.Mock;
@@ -36,9 +38,12 @@ describe('DashboardStore', () => {
       getNetworkActivityPercentage: jest.fn().mockReturnValue(50)
     };
 
+    engine = { streamEvents: jest.fn().mockReturnValue(throwError(() => new Error('HTTP 503'))) };
+
     TestBed.configureTestingModule({
       providers: [
         DashboardStore,
+        { provide: EngineService, useValue: engine },
         { provide: SystemMonitorService, useValue: monitor },
         { provide: AppConfigService, useValue: { apiBaseUrl: 'http://localhost:8001' } }
       ]
@@ -51,10 +56,24 @@ describe('DashboardStore', () => {
     store.stop();
   });
 
-  it('should fall back to polling when EventSource is unavailable', () => {
+  it('should show the live stream', () => {
     // Arrange
-    expect(typeof EventSource).toBe('undefined');
+    const stream = new Subject<SystemResources>();
+    engine.streamEvents.mockReturnValue(stream);
 
+    // Act
+    store.start();
+    stream.next(SAMPLE);
+
+    // Assert
+    expect(engine.streamEvents).toHaveBeenCalledWith('http://localhost:8001/system/resources/stream');
+    expect(store.feedStatus()).toBe('live');
+    expect(monitor.getSystemResourcesPolling).not.toHaveBeenCalled();
+    store.stop();
+    expect(stream.observed).toBe(false);
+  });
+
+  it('should fall back to polling when the stream fails', () => {
     // Act
     store.start();
 

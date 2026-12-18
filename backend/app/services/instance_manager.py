@@ -145,7 +145,8 @@ class InstanceManager:
 
         container_name = f"core-agent-{config.agent_role}-{str(uuid4())[:8]}"
 
-        # Build environment variables
+        # Build environment variables. Never add the owner's CORE_API_KEY: with it,
+        # an agent could approve its own writes.
         env_vars = {
             "AGENT_ID": config.agent_id,
             "AGENT_ROLE": config.agent_role,

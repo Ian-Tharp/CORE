@@ -3,11 +3,13 @@ End-to-end check of mcp/: python test_integration.py
 
 Starts the example MCP server and the registry on free localhost ports,
 registers the one with the other, then lists and calls tools through the
-registry's client manager. Exits with an error if any step fails.
+registry's client manager. Also checks that nothing but the health check answers
+without the service key. Exits with an error if any step fails.
 """
 
 import asyncio
 import os
+import secrets
 import socket
 import subprocess
 import sys
@@ -16,9 +18,15 @@ import time
 from pathlib import Path
 
 import httpx
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 from fastmcp import Client
+from starlette.websockets import WebSocketDisconnect
 
-import mcp_integration_routes  # noqa: F401  (only has to import)
+os.environ["MCP_SECRET_KEY"] = secrets.token_hex(32)  # read on import
+
+import auth
+import mcp_integration_routes
 from mcp_client_manager import MCPClientManager, MCPRequest
 
 HERE = Path(__file__).parent
@@ -43,6 +51,40 @@ def wait_for(port: int, process: subprocess.Popen) -> None:
     raise TimeoutError(f"nothing listens on port {port}")
 
 
+def check_auth(http) -> None:
+    """Every route in the API needs the key, and no key at all closes the service."""
+    paths = http.get("/openapi.json").json()["paths"]
+    routes = [(m, p) for p in paths for m in paths[p] if p != "/health"]
+    assert len(routes) >= 6, routes
+    for header in (None, "Bearer wrong", f"Basic {auth.settings.secret_key}"):
+        for method, path in routes:
+            headers = {"Authorization": header} if header else {}
+            response = http.request(method, path, headers=headers)
+            assert response.status_code == 401, (method, path, response.status_code)
+
+
+def check_integration_routes() -> None:
+    app = FastAPI()
+    app.include_router(mcp_integration_routes.router)
+    http = TestClient(app)
+    check_auth(http)
+    with http.websocket_connect("/mcp/stream", headers=auth.auth_headers()) as ws:
+        ws.send_json({"type": "ping"})
+        assert ws.receive_json() == {"type": "pong"}
+    try:
+        with http.websocket_connect("/mcp/stream"):
+            raise AssertionError("/mcp/stream accepted a client without the key")
+    except WebSocketDisconnect as exc:
+        assert exc.code == 1008
+
+    key = auth.settings.secret_key
+    for unset in ("", auth.PLACEHOLDER_KEY):
+        auth.settings.secret_key = unset
+        response = http.get("/mcp/discover?user_id=u", headers=auth.auth_headers())
+        assert response.status_code == 503, response.status_code
+    auth.settings.secret_key = key
+
+
 async def check(weather: str, registry: str) -> None:
     for transport in (HERE / "servers" / "example_weather_server.py", weather):
         async with Client(transport) as client:  # stdio, then HTTP
@@ -51,7 +93,9 @@ async def check(weather: str, registry: str) -> None:
                 assert await client.read_resource(resource)
             assert len(await client.list_prompts()) == 2
 
-    async with httpx.AsyncClient(base_url=registry, timeout=30) as http:
+    async with httpx.AsyncClient(
+        base_url=registry, timeout=30, headers=auth.auth_headers()
+    ) as http:
         created = await http.post(
             "/servers", json={"name": "Weather", "url": weather, "server_type": "tools"}
         )
@@ -104,6 +148,13 @@ def main() -> None:
         try:
             wait_for(weather_port, processes[0])
             wait_for(registry_port, processes[1])
+            with httpx.Client(base_url=f"http://127.0.0.1:{registry_port}") as http:
+                assert http.get("/health").status_code == 200
+                check_auth(http)
+                origin = {"Origin": "https://example.com"}
+                allowed = http.get("/health", headers=origin).headers
+                assert "access-control-allow-origin" not in allowed
+            check_integration_routes()
             asyncio.run(
                 check(
                     f"http://127.0.0.1:{weather_port}/mcp",

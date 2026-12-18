@@ -51,9 +51,14 @@ class ConnectionManager:
         # Heartbeat tracking
         self.last_heartbeat: Dict[str, datetime] = {}
 
-    async def connect(self, instance_id: str, websocket: WebSocket):
+    async def connect(
+        self,
+        instance_id: str,
+        websocket: WebSocket,
+        subprotocol: Optional[str] = None,
+    ):
         """Accept WebSocket connection and register instance."""
-        await websocket.accept()
+        await websocket.accept(subprotocol=subprotocol)
         self.active_connections[instance_id] = websocket
         logger.info(f"WebSocket connected: {instance_id}")
 
