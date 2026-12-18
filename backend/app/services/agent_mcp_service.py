@@ -27,7 +27,8 @@ Performance considerations:
 from __future__ import annotations
 
 import logging
-from typing import List, Dict, Any, Optional
+import os
+from typing import List, Dict, Any, Optional, Set
 from datetime import datetime, timedelta
 
 from langchain_core.tools import BaseTool
@@ -40,9 +41,118 @@ except ImportError:
     _HAS_MCP_ADAPTERS = False
     MultiServerMCPClient = None  # type: ignore
 
+from app.core.agents.action_guard import ActionGuard, confirm_writes_enabled
+from app.core.registry.capability import CapabilityEntry, CapabilityRegistry
 from app.models.agent_models import MCPServerConfig
+from app.models.core_state import PlanStep
 
 logger = logging.getLogger(__name__)
+
+# Tools of the servers CORE itself configures (_get_server_config) that only
+# read. Everything else counts as a write; see _guard_tool.
+_KNOWN_READ_TOOLS: Dict[str, Set[str]] = {
+    "mcp-obsidian": {
+        "obsidian_batch_get_file_contents",
+        "obsidian_complex_search",
+        "obsidian_get_file_contents",
+        "obsidian_get_periodic_note",
+        "obsidian_get_recent_changes",
+        "obsidian_get_recent_periodic_notes",
+        "obsidian_list_files_in_dir",
+        "obsidian_list_files_in_vault",
+        "obsidian_simple_search",
+    },
+    "memory": {"open_nodes", "read_graph", "search_nodes"},
+    "filesystem": {
+        "directory_tree",
+        "get_file_info",
+        "list_allowed_directories",
+        "list_directory",
+        "list_directory_with_sizes",
+        "read_file",
+        "read_media_file",
+        "read_multiple_files",
+        "read_text_file",
+        "search_files",
+    },
+}
+
+
+def _env_list(name: str) -> List[str]:
+    return [item.strip() for item in os.getenv(name, "").split(",") if item.strip()]
+
+
+def _allowed_writes(agent_id: str) -> Set[str]:
+    """Capability ids ``agent_id`` may use without approval.
+
+    ``CORE_MCP_WRITE_ALLOWLIST`` holds ``server.tool`` (every agent) and
+    ``agent_id:server.tool`` (one agent) entries; ``*`` stands for every tool.
+    It is an environment variable, not a field of the agent record, because
+    anyone who can edit agents could otherwise approve their own writes.
+    """
+    allowed = set()
+    for item in _env_list("CORE_MCP_WRITE_ALLOWLIST"):
+        agent, colon, capability = item.rpartition(":")
+        if not colon or agent == agent_id:
+            allowed.add(capability)
+    return allowed
+
+
+def _only_reads(server_id: str, tool: BaseTool) -> bool:
+    if tool.name in _KNOWN_READ_TOOLS.get(server_id, ()):
+        return True
+    # The server's own hint counts only if the owner vouches for the server.
+    return (
+        server_id in _env_list("CORE_MCP_TRUSTED_SERVERS")
+        and (tool.metadata or {}).get("readOnlyHint") is True
+    )
+
+
+def _guard_tool(server_id: str, tool: BaseTool, agent_id: str) -> BaseTool:
+    """Copy of ``tool`` that puts every call through the engine's ActionGuard.
+
+    Agents run unattended (a mention starts them in the background), so there
+    is nobody to ask: a held call does not run and the agent is told so. The
+    PendingConfirmation travels as the tool message's artifact, for the reply.
+    """
+    capability_id = f"{server_id}.{tool.name}"
+    registry = CapabilityRegistry()
+    registry.register(
+        CapabilityEntry(
+            id=capability_id,
+            name=tool.name,
+            description=tool.description,
+            side_effects="read" if _only_reads(server_id, tool) else "write",
+            source=f"mcp:{server_id}",
+        )
+    )
+    call = tool.coroutine  # type: ignore[attr-defined]
+
+    async def guarded(**arguments: Any) -> Any:
+        guard = ActionGuard(
+            registry, _allowed_writes(agent_id), confirm=confirm_writes_enabled()
+        )
+        held = guard.check_confirmation(
+            PlanStep(
+                name=tool.name,
+                description="",
+                tool=capability_id,
+                # Nested, so that no argument name can affect the capability id.
+                params={"arguments": arguments},
+            )
+        )
+        if held is None:
+            return await call(**arguments)
+        logger.warning("Held MCP call %s by agent %s", capability_id, agent_id)
+        return (
+            f"NOT RUN: {capability_id} can change data and needs the owner's "
+            "approval, which is not available here. Nothing was changed. Do not "
+            "retry it, and tell the user that it did not run.",
+            held,
+        )
+
+    # The original is cached and shared between agents: copy, never modify.
+    return tool.model_copy(update={"coroutine": guarded, "func": None})
 
 
 class AgentMCPService:
@@ -96,16 +206,20 @@ class AgentMCPService:
         logger.info("AgentMCPService initialized")
 
     async def get_tools_for_agent(
-        self, mcp_configs: List[MCPServerConfig]
+        self, mcp_configs: List[MCPServerConfig], agent_id: str = ""
     ) -> List[BaseTool]:
         """
         Get filtered LangChain tools for an agent.
+
+        Every returned tool is guarded: calls that can change data are held
+        unless the owner allowed them (see _guard_tool).
 
         Main method for Agent Factory to call. Takes agent's MCP server
         configurations and returns LangChain BaseTool objects.
 
         Args:
             mcp_configs: List of MCP server configurations from agent
+            agent_id: The agent the tools are for, for its write allowlist
 
         Returns:
             List of LangChain BaseTool objects
@@ -146,7 +260,9 @@ class AgentMCPService:
                         tool for tool in server_tools if tool.name in allowed_tools
                     ]
 
-                all_tools.extend(filtered_tools)
+                all_tools.extend(
+                    _guard_tool(server_id, tool, agent_id) for tool in filtered_tools
+                )
 
                 logger.debug(
                     f"Added {len(filtered_tools)} tools from {server_id} "

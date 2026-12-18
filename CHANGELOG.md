@@ -3,6 +3,22 @@
 
 ---
 
+## Session: December 18, 2026 — MCP writes by agents
+
+### Agents no longer write through MCP without approval
+MCP tools called by factory agents (mentions in the Commons) go through the same guard as engine
+steps. Mentions run unattended, so a held call does not run and the reply lists it. Every MCP tool
+counts as a write, except the known read tools of the servers CORE configures itself.
+
+**Upgrade note:** agents that write through MCP today, including the seeded ones that add memory
+entities or patch Obsidian notes, stop doing so until you allow it. In `backend/.env`, set
+`CORE_MCP_WRITE_ALLOWLIST=memory.create_entities,agent_id:server.tool` for the tools you want, and
+`CORE_MCP_TRUSTED_SERVERS=server_id` for servers whose read-only hints you trust. See
+`docs/architecture/action-confirmation.md`.
+**Status:** ✅ Complete
+
+---
+
 ## Session: December 17, 2026 — Approving held writes
 
 ### Approval card and `POST /engine/runs/{run_id}/approve`

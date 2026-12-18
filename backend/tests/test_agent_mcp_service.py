@@ -17,6 +17,7 @@ from typing import Any, Dict, List
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from langchain_core.tools import StructuredTool
 
 from app.models.agent_models import MCPServerConfig
 from app.services.agent_mcp_service import AgentMCPService, get_agent_mcp_service
@@ -31,10 +32,17 @@ def _make_service() -> AgentMCPService:
     return AgentMCPService()
 
 
-def _make_tool(name: str) -> MagicMock:
-    t = MagicMock()
-    t.name = name
-    return t
+def _make_tool(name: str) -> StructuredTool:
+    async def call(**arguments):
+        return "ran", None
+
+    return StructuredTool(
+        name=name,
+        description="",
+        args_schema={"type": "object", "properties": {}},
+        coroutine=call,
+        response_format="content_and_artifact",
+    )
 
 
 def _make_mcp_config(

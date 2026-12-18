@@ -102,6 +102,28 @@ control and bidirectional characters visible, and never approves by itself. Decl
 the steps never ran. Chat (`/chat/stream`) and the per-step `/core/*` endpoints only produce text and
 dispatch no tools, so they have nothing to hold.
 
+### Agents that use MCP tools
+
+Code: `_guard_tool` in `services/agent_mcp_service.py`, the one place where agents get their tools.
+
+Agents from the agent factory run in the background when someone mentions them, so there is nobody
+to ask. Each MCP call goes through the same `ActionGuard`, and a call that would be held does not
+run: the agent is told so, and the posted reply ends with a list of what did not run, whatever the
+model wrote.
+
+- **What is a write.** Every MCP tool, except the known read tools of the servers CORE configures
+  itself (`_KNOWN_READ_TOOLS`). A server's own `readOnlyHint` counts only if the owner trusts it.
+- **`CORE_MCP_TRUSTED_SERVERS`**: comma-separated server ids whose `readOnlyHint` is believed.
+  Their other tools are still writes.
+- **`CORE_MCP_WRITE_ALLOWLIST`**: comma-separated tools that may run without approval.
+  `memory.create_entities` allows it for every agent, `agent_reasoning:memory.create_entities` for
+  one agent, `agent_reasoning:*` allows that agent everything.
+- `CORE_CONFIRM_WRITES=0` turns this off too.
+
+Set these in `backend/.env` and restart. They are not fields of the agent record, because anyone who
+can edit agents could then approve their own writes. A server id that CORE does not configure itself
+is defined by the agent record, so trusting or allowing such an id trusts whoever can edit agents.
+
 ## Part 2: dependency latch
 
 Code: `ReasoningAgent._execute_with_parallelism` / `_dependency_block`, `execute_plan`.
@@ -135,8 +157,7 @@ There is no switch: running a step without its prerequisite is never the intende
 
 ## Limits
 
-- Classification is only as good as the registry. MCP capabilities will need honest
-  `side_effects` when they register; unregistered ones are held as writes.
+- Classification is only as good as the registry. Unregistered capabilities are held as writes.
 - `requires_hitl` comes from the planner LLM. A planner that sets it on every step holds every
   dispatchable step; the user can approve with `["*"]`.
 - Approval lasts one run. Nothing remembers it across turns, so each request that writes needs
@@ -145,5 +166,5 @@ There is no switch: running a step without its prerequisite is never the intende
   the approved write still replaces it.
 - Runs started by `GET /engine/runs/{run_id}/stream` (the UI) are kept in memory until approved. After
   a backend restart the approval returns 404 and the request has to be sent again.
-- The tier covers the engine's plan steps. Agents that call MCP tools through the agent factory do
-  not go through `ActionGuard`.
+- A write held in a mention reply cannot be approved from the chat: there is no stored run to
+  resume. The owner allows the tool in configuration and mentions the agent again.
