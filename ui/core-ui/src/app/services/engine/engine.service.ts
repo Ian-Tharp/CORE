@@ -139,7 +139,7 @@ export type COREStreamEvent =
   | { event: 'node_start'; node: string; timestamp: string }
   | { event: 'node_complete'; node: string; timestamp: string }
   | { event: 'intent_classified'; intent_type: string; confidence: number; timestamp: string }
-  | { event: 'plan_created'; goal: string; reasoning: string; steps_count: number; steps: Array<{name: string; description: string; tool?: string; requires_hitl: boolean}>; timestamp: string }
+  | { event: 'plan_created'; goal: string; reasoning: string; steps_count: number; steps: Array<{ name: string; description: string; tool?: string; requires_hitl: boolean }>; timestamp: string }
   | { event: 'step_executed'; step_id: string; status: string; outputs: Record<string, any>; artifacts: string[]; logs: string[]; error?: string; duration_seconds: number; timestamp: string }
   | { event: 'evaluation_complete'; overall_status: string; confidence: number; quality_score: number; timestamp: string }
   | { event: 'complete'; status: string; response: string; timestamp: string }

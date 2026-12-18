@@ -50,7 +50,7 @@ export class EnginePlaygroundComponent implements OnDestroy {
     Evaluation: false
   };
   public metricsByStep: Record<
-  string,
+    string,
   { tokens: number; ttfb_ms: number; duration_ms: number; tps: number } | undefined
   > = {};
 
