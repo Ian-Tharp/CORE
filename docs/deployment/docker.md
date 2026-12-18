@@ -70,7 +70,7 @@ existing host models directory.
 
 ### Core UI (`core-ui`)
 - **Port**: 4200 (dev) / 80 (prod)
-- **Technology**: Angular 19 + Material Design
+- **Technology**: Angular 22 + Material Design
 - **Features**: Solarpunk-inspired command deck interface
 - **Development**: Hot reload enabled
 

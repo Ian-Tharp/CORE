@@ -8,7 +8,7 @@ globs:
 Use this as a quick alignment check before proposing work.
 
 ## Layout
-- Frontend (Angular 19 + Electron): `ui/core-ui/`
+- Frontend (Angular 22 + Electron): `ui/core-ui/`
 - Backend (FastAPI, Python 3.12+ via uv): `backend/`
 - MCP integration utilities: `mcp/`
 - Compose/Docker: root `docker-compose*.yml`, backend `Dockerfile`, ui `Dockerfile`

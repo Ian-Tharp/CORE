@@ -19,7 +19,7 @@ You are assisting Ian in architecting and building the **Digital Brain Platform*
 ### Primary Technology Stack
 ```
 ┌─ FRONTEND ─────────────────────────────────────┐
-│ Angular 19 → Electron Desktop Application      │
+│ Angular 22 → Electron Desktop Application      │
 │ • Command Deck UI (StarCraft-inspired)         │
 │ • Angular Material + CDK DragDrop              │
 │ • Darkmode, but still solarpunk                │
@@ -70,7 +70,7 @@ You are assisting Ian in architecting and building the **Digital Brain Platform*
 
 ## 🔍 Preflight Repository Discovery (must read before action)
 - Inspect current repository layout and versions before any change.
-- Frontend: `ui/core-ui/` (Angular 19 + Electron). Backend: `backend/` (FastAPI managed with `uv`).
+- Frontend: `ui/core-ui/` (Angular 22 + Electron). Backend: `backend/` (FastAPI managed with `uv`).
 - Prefer additive, non-breaking edits. If a restructure is needed, write an ADR and define rollback.
 - See also: `.cursor/rules/process-guardrails.mdc` and `.cursor/rules/gpw-coding-agent-protocol.mdc` for detailed operating protocol.
 

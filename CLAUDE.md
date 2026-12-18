@@ -22,7 +22,7 @@ Multi-component system — all services run via Docker Compose:
 - PostgreSQL + pgvector for storage, Redis for cache/pubsub, Ollama or LM Studio for local LLM (selected via `CORE_LOCAL_PROVIDER`; see `docs/deployment/local-llm-providers.md`)
 
 ### Frontend (`/ui/core-ui`)
-- **Angular 19** + **Electron** desktop wrapper
+- **Angular 22** + **Electron** desktop wrapper
 - Solarpunk dark theme with command deck interface
 - Angular Material components
 
@@ -104,6 +104,8 @@ All docs live in `docs/` — see [`docs/README.md`](docs/README.md) for the full
 
 - Self-hosted, local-first, offline-capable
 - CORE is a neutral cognitive kernel, not a persona
+- **Change detection:** Angular 22 makes components `OnPush` by default. Older ones are marked `ChangeDetectionStrategy.Eager`; new ones should use signals and leave the setting out.
+- **Desktop app:** `npm start` hides packaging faults. After changing `main.js`, the Electron version or the build, run `npx electron-builder --dir --publish never` and launch the result.
 - **World/Creative-Studio logic is archived out of the kernel** — see `archive/` and `docs/adr/006-archive-world-logic-from-core.md`. Do not reintroduce world/product features into CORE; they belong in GPW/PWE (GPW depends on CORE, never the reverse).
 - **Chat providers:** `openai` / `anthropic` / local. LM Studio is the default local provider (`CORE_LOCAL_PROVIDER=lmstudio`). Anthropic streaming lives in `chat_service._stream_from_anthropic`; see `docs/deployment/chat-providers.md`.
 - Procedural-planet visual demo lives at the `/planet-lab` route (`ui/core-ui/src/app/landing-page/planet-lab/`).

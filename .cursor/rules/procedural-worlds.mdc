@@ -8,7 +8,7 @@ globs:
 Use this rule when implementing worlds, simulations, and cross-agent interactions in CORE.
 
 ## Scope
-- UI: Angular 19 + Electron (Three.js + hex/honeycomb grid components)
+- UI: Angular 22 + Electron (Three.js + hex/honeycomb grid components)
 - Gateway: FastAPI `controllers/worlds.py` + SSE for streaming state
 - Sim: local client stepping (initial) → gRPC service (Rust/C++) later via ADR
 - Memory & Collaboration: MCP (registry/integration), Knowledgebase, Conversations

@@ -1,6 +1,6 @@
 # CORE UI
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 19.1.7.
+Angular 22 in an Electron shell. Needs Node 24.15 or later.
 
 ## Running the Electron App (Development)
 

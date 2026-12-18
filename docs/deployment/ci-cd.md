@@ -37,11 +37,10 @@ Runs on `ubuntu-latest`, Node 24, npm cache keyed on `ui/core-ui/package-lock.js
 | Install deps | `npm ci` | |
 | Lint | `npm run lint` | **blocking** on errors; ~190 `any`/`console` items are `warn`-level and don't fail |
 | Build | `npm run build:ng -- --configuration development` | **blocking** — full type + template check |
-| Test | `npm test -- --ci --runInBand` | **blocking** — 130 Jest tests |
+| Test | `npm test -- --ci --runInBand` | **blocking** — 142 Jest tests |
 
-The build uses the **development** configuration: the production bundle currently
-exceeds the 3 MB `angular.json` budget (three.js + Angular Material), tracked as tech
-debt in the [roadmap](../roadmap/command-deck-cognition-next-steps.md).
+The build uses the **development** configuration. The production build has a 3 MB
+budget for the initial bundle, so run it too after adding a large dependency.
 
 ## Reproducing CI locally
 
