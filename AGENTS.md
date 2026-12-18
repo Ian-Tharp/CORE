@@ -22,7 +22,7 @@ Multi-component system — all services run via Docker Compose:
 - PostgreSQL + pgvector for storage, Redis for cache/pubsub, Ollama for local LLM
 
 ### Frontend (`/ui/core-ui`)
-- **Angular 19** + **Electron** desktop wrapper
+- **Angular 22** + **Electron** desktop wrapper
 - Solarpunk dark theme with command deck interface
 - Angular Material components
 
@@ -103,6 +103,8 @@ All docs live in `docs/` — see [`docs/README.md`](docs/README.md) for the full
 
 - Self-hosted, local-first, offline-capable
 - CORE is a neutral cognitive kernel, not a persona
+- **Change detection:** Angular 22 makes components `OnPush` by default. Older ones are marked `ChangeDetectionStrategy.Eager`; new ones should use signals and leave the setting out.
+- **Desktop app:** `npm start` hides packaging faults. After changing `main.js`, the Electron version or the build, run `npx electron-builder --dir --publish never` and launch the result.
 - Backend uses FastAPI lifespan events for initialization/shutdown
 - **API access:** the backend answers only to known hosts, and every WebSocket needs a key (`docs/deployment/docker.md`). Tests of `app.main` need `TestClient(app, headers={"host": "localhost"})`. Never let `ng serve` serve a secret: its CORS setting accepts every origin.
 - **LangChain upgrades** change behavior without import errors. `tests/test_agent_run_contract.py` and `tests/test_mcp_write_guard.py` pin what agents rely on. Read replies with `message.text`, not `.content` (it can be a list of blocks), and give every `create_agent` a `ModelCallLimitMiddleware` (it has no useful limit itself).

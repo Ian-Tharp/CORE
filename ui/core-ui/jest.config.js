@@ -1,9 +1,8 @@
 /** @type {import('jest').Config} */
 module.exports = {
   preset: 'jest-preset-angular',
-  testEnvironment: 'jsdom',
   setupFilesAfterEnv: ['<rootDir>/setup-jest.ts'],
-  globalSetup: 'jest-preset-angular/global-setup',
+  testEnvironment: 'jest-preset-angular/environments/jest-jsdom-env',
   testMatch: ['**/?(*.)+(spec).ts'],
   moduleFileExtensions: ['ts', 'html', 'js', 'json'],
   transform: {

@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
 /**
@@ -18,6 +18,7 @@ export type StatusType = 'completed' | 'awaiting_hitl' | 'pending' | 'error' | '
  * <app-status-indicator status="error" size="lg"></app-status-indicator>
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-status-indicator',
   standalone: true,
   imports: [CommonModule],

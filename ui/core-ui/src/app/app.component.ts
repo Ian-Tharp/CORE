@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { TopNavigationComponent } from './shared/top-navigation/top-navigation.component';
 import { SideNavigationComponent } from './shared/side-navigation/side-navigation.component';
@@ -10,6 +10,7 @@ import { DiscordBridgeService } from './services/discord-bridge/discord-bridge.s
   selector: 'app-root',
   imports: [RouterOutlet, TopNavigationComponent, SideNavigationComponent, ApiKeyPromptComponent],
   templateUrl: './app.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './app.component.scss'
 })
 export class AppComponent implements OnInit {

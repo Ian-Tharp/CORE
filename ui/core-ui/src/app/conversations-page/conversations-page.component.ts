@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ChatWindowComponent } from '../shared/chat-window/chat-window.component';
 import { MatButtonModule } from '@angular/material/button';
@@ -21,6 +21,7 @@ interface ConversationSummary {
   selector: 'app-conversations-page',
   templateUrl: './conversations-page.component.html',
   styleUrl: './conversations-page.component.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     CommonModule,
     FormsModule,

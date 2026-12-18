@@ -50,7 +50,7 @@
 
   // Text Content
   .text-content {
-    color: var(--mdc-sys-color-on-surface);
+    color: var(--mat-sys-color-on-surface);
     line-height: 1.6;
     white-space: pre-wrap;
     word-wrap: break-word;
@@ -58,13 +58,13 @@
 
   // Markdown Content
   .markdown-content {
-    color: var(--mdc-sys-color-on-surface);
+    color: var(--mat-sys-color-on-surface);
     line-height: 1.6;
 
     // Headers
     h1, h2, h3, h4, h5, h6 {
       margin: 0.75em 0 0.5em 0;
-      color: var(--mdc-sys-color-primary);
+      color: var(--mat-sys-color-primary);
       font-weight: 600;
     }
 
@@ -90,21 +90,21 @@
 
     // Links
     a {
-      color: var(--mdc-sys-color-secondary);
+      color: var(--mat-sys-color-secondary);
       text-decoration: none;
       border-bottom: 1px solid rgba(0, 234, 255, 0.3);
       transition: all 0.2s ease;
 
       &:hover {
-        color: var(--mdc-sys-color-primary);
-        border-bottom-color: var(--mdc-sys-color-primary);
+        color: var(--mat-sys-color-primary);
+        border-bottom-color: var(--mat-sys-color-primary);
       }
     }
 
     // Inline Code
     code {
       background: rgba(53, 255, 137, 0.1);
-      color: var(--mdc-sys-color-primary);
+      color: var(--mat-sys-color-primary);
       padding: 2px 6px;
       border-radius: 4px;
       font-family: 'Fira Code', 'Courier New', monospace;
@@ -160,7 +160,7 @@
     blockquote {
       margin: 0.75em 0;
       padding-left: 1em;
-      border-left: 3px solid var(--mdc-sys-color-primary);
+      border-left: 3px solid var(--mat-sys-color-primary);
       background: rgba(53, 255, 137, 0.05);
       padding: 0.5em 1em;
       border-radius: 0 8px 8px 0;
@@ -189,7 +189,7 @@
 
       th {
         background: rgba(53, 255, 137, 0.1);
-        color: var(--mdc-sys-color-primary);
+        color: var(--mat-sys-color-primary);
         font-weight: 600;
       }
 
@@ -248,7 +248,7 @@
           font-size: 1.2rem;
           width: 1.2rem;
           height: 1.2rem;
-          color: var(--mdc-sys-color-primary);
+          color: var(--mat-sys-color-primary);
         }
 
         .code-language {
@@ -256,7 +256,7 @@
           font-size: 0.75rem;
           font-weight: 600;
           text-transform: uppercase;
-          color: var(--mdc-sys-color-primary);
+          color: var(--mat-sys-color-primary);
           letter-spacing: 0.5px;
         }
 
@@ -277,7 +277,7 @@
         transition: all 0.2s ease;
 
         &:hover {
-          color: var(--mdc-sys-color-primary);
+          color: var(--mat-sys-color-primary);
           background: rgba(53, 255, 137, 0.1);
         }
 
@@ -314,7 +314,7 @@
         .hljs-doctag,
         .hljs-name,
         .hljs-strong {
-          color: var(--mdc-sys-color-primary);
+          color: var(--mat-sys-color-primary);
           font-weight: 600;
         }
 
@@ -330,7 +330,7 @@
         .hljs-name,
         .hljs-selector-id,
         .hljs-selector-class {
-          color: var(--mdc-sys-color-secondary);
+          color: var(--mat-sys-color-secondary);
         }
 
         .hljs-comment,
@@ -341,7 +341,7 @@
 
         .hljs-number,
         .hljs-literal {
-          color: var(--mdc-sys-color-tertiary);
+          color: var(--mat-sys-color-tertiary);
         }
       }
     }

@@ -5,13 +5,13 @@ alwaysApply: true
 ---
 ## Preflight repository discovery (must-do before any change)
 - Always inspect the current repository structure and versions first:
-  - Frontend: `ui/core-ui/` (Angular 19 + Electron)
+  - Frontend: `ui/core-ui/` (Angular 22 + Electron)
   - Backend: `backend/` (FastAPI; Python managed with `uv` via `pyproject.toml` + `uv.lock`)
   - Compose/Docker, MCP integration, and any existing infra files
 - Align implementation with what exists; prefer additive, non-breaking edits. If a restructure is necessary, author an ADR and a rollback plan.
 
-## Frontend rules (Angular 19)
-- Use Angular 19 features (`@if`, `@for` - NOT *ngIf or *ngFor), Angular Material, SCSS, and responsive `rem` units.
+## Frontend rules (Angular 22)
+- Use Angular 22 features (`@if`, `@for` - NOT *ngIf or *ngFor), Angular Material, SCSS, and responsive `rem` units.
 - Keep traditional Angular component structure: `.ts`, `.html`, `.scss`, `.spec.ts` for each component.
 - Tests: prefer Jest. If the project currently uses Karma/Jasmine, plan a migration ADR and timeline, but do not block work.
 - Code style: explicit `public`/`private`; prefix private functions with `_`. Place opening braces on the same line.

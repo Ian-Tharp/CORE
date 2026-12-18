@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -33,6 +33,7 @@ interface ValidationChecklistItem {
     MatTabsModule
   ],
   templateUrl: './discord-bridge-dashboard.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './discord-bridge-dashboard.component.scss'
 })
 export class DiscordBridgeDashboardComponent implements OnInit, OnDestroy {

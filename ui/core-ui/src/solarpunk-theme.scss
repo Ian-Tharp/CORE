@@ -67,43 +67,43 @@ $core-on-success: #000000;
 // This mixin creates all the CSS variables
 @mixin solarpunk-theme() {
   // ── Material M3 System Colors ──────────────────────────────────────────────
-  --mdc-sys-color-primary:                  #{$core-energy};
-  --mdc-sys-color-primary-container:        #{$core-energy-deep};
-  --mdc-sys-color-on-primary:               #{$core-on-energy};
-  --mdc-sys-color-on-primary-container:     #{$core-on-energy};
+  --mat-sys-color-primary:                  #{$core-energy};
+  --mat-sys-color-primary-container:        #{$core-energy-deep};
+  --mat-sys-color-on-primary:               #{$core-on-energy};
+  --mat-sys-color-on-primary-container:     #{$core-on-energy};
 
-  --mdc-sys-color-secondary:                #{$core-teal};
-  --mdc-sys-color-secondary-container:      #{$core-teal-dim};
-  --mdc-sys-color-on-secondary:             #{$core-on-energy};
-  --mdc-sys-color-on-secondary-container:   #{$core-on-energy};
+  --mat-sys-color-secondary:                #{$core-teal};
+  --mat-sys-color-secondary-container:      #{$core-teal-dim};
+  --mat-sys-color-on-secondary:             #{$core-on-energy};
+  --mat-sys-color-on-secondary-container:   #{$core-on-energy};
 
-  --mdc-sys-color-tertiary:                 #{$core-amber};
-  --mdc-sys-color-tertiary-container:       #{$core-amber-dim};
-  --mdc-sys-color-on-tertiary:              #{$core-on-amber};
-  --mdc-sys-color-on-tertiary-container:    #{$core-on-amber};
+  --mat-sys-color-tertiary:                 #{$core-amber};
+  --mat-sys-color-tertiary-container:       #{$core-amber-dim};
+  --mat-sys-color-on-tertiary:              #{$core-on-amber};
+  --mat-sys-color-on-tertiary-container:    #{$core-on-amber};
 
-  --mdc-sys-color-error:                    #{$core-danger};
-  --mdc-sys-color-error-container:          #{$core-danger-dark};
-  --mdc-sys-color-on-error:                 #{$core-on-danger};
-  --mdc-sys-color-on-error-container:       #{$core-on-danger};
+  --mat-sys-color-error:                    #{$core-danger};
+  --mat-sys-color-error-container:          #{$core-danger-dark};
+  --mat-sys-color-on-error:                 #{$core-on-danger};
+  --mat-sys-color-on-error-container:       #{$core-on-danger};
 
-  --mdc-sys-color-background:               #{$core-bg-base};
-  --mdc-sys-color-on-background:            #{$core-text-primary};
+  --mat-sys-color-background:               #{$core-bg-base};
+  --mat-sys-color-on-background:            #{$core-text-primary};
 
-  --mdc-sys-color-surface:                  #{$core-bg-surface};
-  --mdc-sys-color-surface-dim:              #{$core-bg-base};
-  --mdc-sys-color-surface-bright:           #{$core-bg-surface-2};
-  --mdc-sys-color-surface-container:        #{$core-bg-surface};
-  --mdc-sys-color-surface-container-low:    #{$core-bg-base};
-  --mdc-sys-color-surface-container-high:   #{$core-bg-surface-2};
-  --mdc-sys-color-surface-container-highest:#{$core-bg-surface-3};
-  --mdc-sys-color-surface-variant:          #{$core-bg-surface-3};
+  --mat-sys-color-surface:                  #{$core-bg-surface};
+  --mat-sys-color-surface-dim:              #{$core-bg-base};
+  --mat-sys-color-surface-bright:           #{$core-bg-surface-2};
+  --mat-sys-color-surface-container:        #{$core-bg-surface};
+  --mat-sys-color-surface-container-low:    #{$core-bg-base};
+  --mat-sys-color-surface-container-high:   #{$core-bg-surface-2};
+  --mat-sys-color-surface-container-highest:#{$core-bg-surface-3};
+  --mat-sys-color-surface-variant:          #{$core-bg-surface-3};
 
-  --mdc-sys-color-on-surface:               #{$core-text-primary};
-  --mdc-sys-color-on-surface-variant:       #{$core-text-secondary};
+  --mat-sys-color-on-surface:               #{$core-text-primary};
+  --mat-sys-color-on-surface-variant:       #{$core-text-secondary};
 
-  --mdc-sys-color-outline:                  #{$core-border-subtle};
-  --mdc-sys-color-outline-variant:          #{$core-border-subtle};
+  --mat-sys-color-outline:                  #{$core-border-subtle};
+  --mat-sys-color-outline-variant:          #{$core-border-subtle};
 
   // ── Core Design Tokens ────────────────────────────────────────────────────
   // Energy / Primary

@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -18,6 +18,7 @@ import {
   standalone: true,
   imports: [CommonModule, FormsModule, RouterModule],
   templateUrl: './attribution-browser.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./attribution-browser.component.scss']
 })
 export class AttributionBrowserComponent implements OnInit {

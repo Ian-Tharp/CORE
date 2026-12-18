@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Output, ViewChild, ElementRef, signal } from '@angular/core';
+import { Component, EventEmitter, Output, ViewChild, ElementRef, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormControl } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -23,6 +23,7 @@ import { LibraryFilter, LibrarySort } from '../../../models/agent.models';
     MatButtonModule
   ],
   templateUrl: './agent-filter-bar.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./agent-filter-bar.component.scss']
 })
 export class AgentFilterBarComponent {

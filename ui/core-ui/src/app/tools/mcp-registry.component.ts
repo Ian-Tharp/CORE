@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { AsyncPipe, CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -33,6 +33,7 @@ interface MCPRegistry {
   standalone: true,
   imports: [CommonModule, FormsModule, RouterModule, AsyncPipe, DiscordBridgeStatusBadgeComponent],
   templateUrl: './mcp-registry.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./mcp-registry.component.scss']
 })
 export class McpRegistryComponent implements OnInit {

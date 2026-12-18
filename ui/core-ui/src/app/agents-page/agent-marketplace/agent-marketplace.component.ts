@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormControl } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
@@ -43,6 +43,7 @@ import { MarketplaceAgent, AgentFilter, AgentSort } from '../../models/agent.mod
     MatSnackBarModule
   ],
   templateUrl: './agent-marketplace.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './agent-marketplace.component.scss'
 })
 export class AgentMarketplaceComponent implements OnInit, OnDestroy {

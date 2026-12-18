@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output, computed, signal } from '@angular/core';
+import { Component, EventEmitter, Input, Output, computed, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { LibraryAgent } from '../../../models/agent.models';
 import { AgentCardComponent } from '../agent-card/agent-card.component';
@@ -8,6 +8,7 @@ import { AgentCardComponent } from '../agent-card/agent-card.component';
   standalone: true,
   imports: [CommonModule, AgentCardComponent],
   templateUrl: './agent-grid.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./agent-grid.component.scss']
 })
 export class AgentGridComponent {

@@ -1,4 +1,4 @@
-import { Component, ViewChild, inject } from '@angular/core';
+import { Component, ViewChild, inject, ChangeDetectionStrategy } from '@angular/core';
 import { AsyncPipe } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
@@ -30,6 +30,7 @@ import { DiscordBridgeStatusBadgeComponent } from '../discord-bridge-status-badg
     DiscordBridgeStatusBadgeComponent
   ],
   templateUrl: './side-navigation.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './side-navigation.component.scss'
 })
 export class SideNavigationComponent {

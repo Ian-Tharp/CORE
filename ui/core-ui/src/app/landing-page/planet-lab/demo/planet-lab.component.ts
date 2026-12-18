@@ -1,4 +1,4 @@
-import { Component, ElementRef, NgZone, OnDestroy, AfterViewInit, ViewChild, inject, signal } from '@angular/core';
+import { Component, ElementRef, NgZone, OnDestroy, AfterViewInit, ViewChild, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -11,6 +11,7 @@ import { WorldGenParams, DEFAULT_PLANET_PARAMS, BiomeArchetype, LodTier } from '
   standalone: true,
   imports: [FormsModule],
   templateUrl: './planet-lab.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './planet-lab.component.scss'
 })
 export class PlanetLabComponent implements AfterViewInit, OnDestroy {

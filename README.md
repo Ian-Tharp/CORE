@@ -94,7 +94,7 @@ becoming a second Evaluator (which causes over-conservative refusals):
 - **MCP Integration** — Model Context Protocol servers for external tool access
 - **Multi-Provider Chat** — Stream from OpenAI, Anthropic (incl. Claude Haiku 4.5), or local models (Ollama / LM Studio)
 - **Consciousness Module** — Experimental consciousness emergence protocols and inter-agent dialogue
-- **Desktop UI** — Angular 19 + Electron app with command deck interface
+- **Desktop UI** — Angular 22 + Electron app with command deck interface
 - **Self-Hosted** — Runs entirely on your hardware via Docker Compose
 
 ## Quick Start
@@ -131,7 +131,7 @@ See [docs/deployment/docker.md](docs/deployment/docker.md) for detailed Docker c
 
 ```
 ┌──────────────────────────────────────────────────────┐
-│                    Frontend (Angular 19 + Electron)   │
+│                    Frontend (Angular 22 + Electron)   │
 │  Landing Page · Agent Library · Communication Commons │
 │  Command Deck · Engine Playground · Planet Lab        │
 └──────────────────────┬───────────────────────────────┘
@@ -159,7 +159,7 @@ See [docs/deployment/docker.md](docs/deployment/docker.md) for detailed Docker c
 | Layer | Technology |
 |-------|-----------|
 | Backend | Python 3.12+, FastAPI, LangGraph, LangChain |
-| Frontend | Angular 19, Electron, Angular Material |
+| Frontend | Angular 22, Electron, Angular Material |
 | Database | PostgreSQL with pgvector |
 | Cache | Redis |
 | Local LLM | Ollama or LM Studio (via `CORE_LOCAL_PROVIDER`) |

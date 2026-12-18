@@ -9,7 +9,7 @@ You have full agency to adapt details to the real repo state. Use this protocol 
 
 ## Mission
 Build Generative Procedural Worlds (GPW) within CORE:
-- Desktop UI: Angular 19 + Electron (located in `ui/core-ui/`).
+- Desktop UI: Angular 22 + Electron (located in `ui/core-ui/`).
 - Gateway: FastAPI (located in `backend/`).
 - Optional services: Rust/C++ microservice(s) for world simulation/agents (gRPC), plus Python workers for search/asset tasks.
 - Infra: Postgres (+pgvector optional), MinIO (S3), Redis, and optionally Kafka/Redpanda if adopted.
@@ -53,7 +53,7 @@ Build Generative Procedural Worlds (GPW) within CORE:
 - MinIO for assets (bucket e.g., `gpw-assets`) with license/sha256/source metadata.
 - Redis for caching, rate limiting, ephemeral locks.
 
-## Frontend implementation rules (Angular 19)
+## Frontend implementation rules (Angular 22)
 - Use `@if` / `@for` directives; Angular Material; SCSS; responsive `rem` units.
 - Maintain per-component files: `.ts`, `.html`, `.scss`, `.spec.ts`.
 - Tests: prefer Jest. If currently using Karma, migrate via ADR and plan; meanwhile keep tests green.

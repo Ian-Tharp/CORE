@@ -1,4 +1,4 @@
-import { Component, ViewChild, ElementRef, Input, Output, EventEmitter, OnChanges, SimpleChanges, NgZone } from '@angular/core';
+import { Component, ViewChild, ElementRef, Input, Output, EventEmitter, OnChanges, SimpleChanges, NgZone, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -32,6 +32,7 @@ import { trigger, style, transition, animate } from '@angular/animations';
   templateUrl: './chat-window.component.html',
   styleUrl: './chat-window.component.scss',
   encapsulation: ViewEncapsulation.None,
+  changeDetection: ChangeDetectionStrategy.Eager,
   animations: [
     trigger('slideDown', [
       transition(':enter', [
@@ -123,8 +124,8 @@ export class ChatWindowComponent implements OnChanges {
   private loadLocalProviderInfo(): void {
     this.http
       .get<{ provider: 'ollama' | 'lmstudio'; label: string; supports_pull: boolean }>(
-      `${this._apiUrl}/local-llm/provider`
-    )
+        `${this._apiUrl}/local-llm/provider`
+      )
       .subscribe({
         next: (info) => {
           this.localProvider = info.provider;

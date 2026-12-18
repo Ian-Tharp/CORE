@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -27,6 +27,7 @@ interface Breadcrumb {
     MatBadgeModule
   ],
   templateUrl: './top-navigation.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './top-navigation.component.scss'
 })
 export class TopNavigationComponent implements OnInit, OnDestroy {
