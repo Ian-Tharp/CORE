@@ -15,9 +15,6 @@ services:
     depends_on:
       - postgres
       - redis
-    volumes:
-      - ./mcp:/app/mcp
-      - ./mcp_servers:/app/mcp_servers
     networks:
       - mcp-network
     restart: unless-stopped
