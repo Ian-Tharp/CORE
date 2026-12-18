@@ -249,6 +249,29 @@ class TestFullPipeline:
         assert final.execution_history.count("reasoning") == 3
         assert final.execution_history[-1] == "conversation"
 
+    def test_default_caps_end_the_longest_run_before_the_recursion_limit(
+        self, core, gate_proceed
+    ):
+        """Every retry of every revision: 38 steps. LangGraph's old limit of 25
+        steps failed such a run instead of returning what it had."""
+        core.comprehension_agent.analyze_intent.return_value = _intent()
+        core.orchestration_agent.create_plan.side_effect = lambda **kw: _plan()
+        core.reasoning_agent.execute_plan.return_value = [
+            StepResult(step_id="s1", status="failure", outputs={"result": "PARTIAL"})
+        ]
+        retry = _eval("retry_step", retry_step_id="s1", overall_status="needs_retry")
+        revise = _eval("revise_plan", overall_status="needs_revision")
+        core.evaluation_agent.evaluate_execution.side_effect = [
+            *[retry] * cg._MAX_STEP_RETRIES,
+            revise,
+        ] * (cg._MAX_PLAN_REVISIONS + 1)
+
+        final = _run(core)
+
+        assert final.plan_revisions == cg._MAX_PLAN_REVISIONS
+        assert final.execution_history[-1] == "conversation"
+        assert "PARTIAL" in final.response
+
 
 # ---------------------------------------------------------------------------
 # Node-level failure handling

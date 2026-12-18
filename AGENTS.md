@@ -104,6 +104,8 @@ All docs live in `docs/` — see [`docs/README.md`](docs/README.md) for the full
 - Self-hosted, local-first, offline-capable
 - CORE is a neutral cognitive kernel, not a persona
 - Backend uses FastAPI lifespan events for initialization/shutdown
+- **LangChain upgrades** change behavior without import errors. `tests/test_agent_run_contract.py` and `tests/test_mcp_write_guard.py` pin what agents rely on. Read replies with `message.text`, not `.content` (it can be a list of blocks), and give every `create_agent` a `ModelCallLimitMiddleware` (it has no useful limit itself).
+- Declare in `backend/pyproject.toml` every package that `app/` imports or the Dockerfile runs. Do not rely on another package to install it.
 - CORS allows `http://localhost:4200` in development
 - All Docker services defined in `docker-compose.yml`
 - Agent containerization architecture in `docs/deployment/agent-containerization.md`
