@@ -1,230 +1,121 @@
 """
-Test Integration Script
+End-to-end check of mcp/: python test_integration.py
 
-Demonstrates how the MCP registry integrates with actual MCP servers.
-This script shows the complete flow from server registration to tool execution.
+Starts the example MCP server and the registry on free localhost ports,
+registers the one with the other, then lists and calls tools through the
+registry's client manager. Exits with an error if any step fails.
 """
 
 import asyncio
-import json
-from datetime import datetime
-from uuid import uuid4
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
 
 import httpx
 from fastmcp import Client
 
+import mcp_integration_routes  # noqa: F401  (only has to import)
+from mcp_client_manager import MCPClientManager, MCPRequest
 
-async def test_registry_integration():
-    """Test the complete MCP registry integration flow."""
-    
-    registry_url = "http://localhost:8000"
-    
-    # Step 1: Register an MCP server with the registry
-    print("1. Registering MCP server with registry...")
-    
-    async with httpx.AsyncClient() as http_client:
-        # Register our example weather server
-        server_data = {
-            "name": "Weather MCP Server",
-            "description": "Provides weather information and forecasts",
-            "url": "http://localhost:8001/sse",  # SSE transport
-            "server_type": "tools",
-            "capabilities": {
-                "tools": [
-                    {
-                        "name": "get_current_weather",
-                        "description": "Get current weather for a city"
-                    },
-                    {
-                        "name": "get_weather_forecast", 
-                        "description": "Get weather forecast"
-                    },
-                    {
-                        "name": "compare_weather",
-                        "description": "Compare weather between cities"
-                    }
-                ]
-            },
-            "health_check_url": "http://localhost:8001/health"
-        }
-        
-        response = await http_client.post(
-            f"{registry_url}/servers",
-            json=server_data
-        )
-        
-        if response.status_code == 200:
-            server_info = response.json()
-            server_id = server_info["id"]
-            print(f"✓ Server registered with ID: {server_id}")
-        else:
-            print(f"✗ Failed to register server: {response.text}")
+HERE = Path(__file__).parent
+TOOLS = {"get_current_weather", "get_weather_forecast", "compare_weather"}
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def wait_for(port: int, process: subprocess.Popen) -> None:
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        assert process.poll() is None, f"{process.args} exited"
+        try:
+            socket.create_connection(("127.0.0.1", port), 1).close()
             return
-    
-    # Step 2: Configure user access to the server
-    print("\n2. Configuring user access...")
-    
-    user_id = "test-user-123"
-    
-    async with httpx.AsyncClient() as http_client:
-        response = await http_client.post(
-            f"{registry_url}/users/servers?user_id={user_id}",
-            json={
-                "server_id": server_id,
-                "enabled": True,
-                "custom_config": {}
-            }
+        except OSError:
+            time.sleep(0.2)
+    raise TimeoutError(f"nothing listens on port {port}")
+
+
+async def check(weather: str, registry: str) -> None:
+    for transport in (HERE / "servers" / "example_weather_server.py", weather):
+        async with Client(transport) as client:  # stdio, then HTTP
+            assert {tool.name for tool in await client.list_tools()} == TOOLS
+            for resource in ("weather://current/all-cities", "weather://alerts/Tokyo"):
+                assert await client.read_resource(resource)
+            assert len(await client.list_prompts()) == 2
+
+    async with httpx.AsyncClient(base_url=registry, timeout=30) as http:
+        created = await http.post(
+            "/servers", json={"name": "Weather", "url": weather, "server_type": "tools"}
         )
-        
-        if response.status_code == 200:
-            print(f"✓ User {user_id} configured for server access")
-        else:
-            print(f"✗ Failed to configure user: {response.text}")
-    
-    # Step 3: Use the MCP integration endpoints to discover and call tools
-    print("\n3. Testing MCP integration endpoints...")
-    
-    # Initialize user session
-    async with httpx.AsyncClient() as http_client:
-        response = await http_client.post(
-            f"{registry_url}/mcp/initialize",
-            params={"user_id": user_id}
+        assert created.status_code == 200, created.text
+        server_id = created.json()["id"]
+        renamed = await http.patch(f"/servers/{server_id}", json={"url": weather})
+        assert renamed.json()["url"] == weather, renamed.text
+        configured = await http.post(
+            "/users/servers", params={"user_id": "u"}, json={"server_id": server_id}
         )
-        print(f"✓ User session initialized")
-    
-    # Discover available tools
-    async with httpx.AsyncClient() as http_client:
-        response = await http_client.get(
-            f"{registry_url}/mcp/discover",
-            params={"user_id": user_id}
+        assert configured.status_code == 200, configured.text
+
+    manager = MCPClientManager(registry_url=registry)
+    assert await manager.initialize_user_servers("u")
+    found = (await manager.discover_tools("u"))["Weather"]
+    assert {tool["name"] for tool in found} == TOOLS
+    assert all(tool["parameters"]["properties"] for tool in found)
+    for _ in range(2):  # the second call reuses the pooled connection
+        response = await manager.call_tool(
+            "u",
+            server_id,
+            MCPRequest(tool_name="get_current_weather", parameters={"city": "Tokyo"}),
         )
-        
-        if response.status_code == 200:
-            tools_data = response.json()
-            print(f"✓ Discovered {tools_data['total_tools']} tools")
-            print(f"  Servers: {list(tools_data['servers'].keys())}")
-    
-    # Call a tool through the registry
-    async with httpx.AsyncClient() as http_client:
-        response = await http_client.post(
-            f"{registry_url}/mcp/call",
-            params={"user_id": user_id},
-            json={
-                "server_id": server_id,
-                "tool_name": "get_current_weather",
-                "parameters": {"city": "New York"}
-            }
-        )
-        
-        if response.status_code == 200:
-            result = response.json()
-            print(f"✓ Tool call successful:")
-            print(f"  Result: {json.dumps(result['result'], indent=2)}")
-        else:
-            print(f"✗ Tool call failed: {response.text}")
-    
-    # Step 4: Direct MCP client connection (bypassing registry)
-    print("\n4. Testing direct MCP client connection...")
-    
-    # This demonstrates how the registry's client manager works internally
-    weather_server_url = "http://localhost:8001/sse"
-    
-    try:
-        # Create a direct client to the MCP server
-        client = Client(weather_server_url)
-        
-        async with client:
-            # List available tools
-            tools = await client.list_tools()
-            print(f"✓ Connected directly to MCP server")
-            print(f"  Available tools: {[tool.name for tool in tools]}")
-            
-            # Call a tool directly
-            result = await client.call_tool(
-                "get_current_weather",
-                {"city": "London"}
+        assert response.success, response.error
+        assert "Tokyo" in response.model_dump_json()
+    denied = await manager.call_tool(
+        "someone-else", server_id, MCPRequest(tool_name="get_current_weather")
+    )
+    assert not denied.success
+    await manager.close()
+
+
+def main() -> None:
+    weather_port, registry_port = free_port(), free_port()
+    serve = "import sys; from servers.example_weather_server import mcp; "
+    serve += "mcp.run(transport='http', host='127.0.0.1', port=int(sys.argv[1]))"
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        db = Path(tmp, "registry.db").as_posix()
+        processes = [
+            subprocess.Popen(
+                [sys.executable, "-c", serve, str(weather_port)], cwd=HERE
+            ),
+            subprocess.Popen(
+                [sys.executable, "-m", "uvicorn", "mcp_registry_service:app"]
+                + ["--host", "127.0.0.1", "--port", str(registry_port)],
+                cwd=HERE,
+                env={**os.environ, "MCP_DATABASE_URL": f"sqlite:///{db}"},
+            ),
+        ]
+        try:
+            wait_for(weather_port, processes[0])
+            wait_for(registry_port, processes[1])
+            asyncio.run(
+                check(
+                    f"http://127.0.0.1:{weather_port}/mcp",
+                    f"http://127.0.0.1:{registry_port}",
+                )
             )
-            print(f"✓ Direct tool call result: {result}")
-            
-    except Exception as e:
-        print(f"✗ Direct connection failed: {str(e)}")
-        print("  (Make sure the weather server is running on port 8001)")
-    
-    # Step 5: Test batch operations
-    print("\n5. Testing batch tool calls...")
-    
-    async with httpx.AsyncClient() as http_client:
-        response = await http_client.post(
-            f"{registry_url}/mcp/batch-call",
-            params={"user_id": user_id},
-            json={
-                "calls": [
-                    {
-                        "server_id": server_id,
-                        "tool_name": "get_current_weather",
-                        "parameters": {"city": "Paris"}
-                    },
-                    {
-                        "server_id": server_id,
-                        "tool_name": "get_current_weather",
-                        "parameters": {"city": "Tokyo"}
-                    }
-                ]
-            }
-        )
-        
-        if response.status_code == 200:
-            results = response.json()
-            print(f"✓ Batch call successful: {len(results)} results")
-        else:
-            print(f"✗ Batch call failed: {response.text}")
-
-
-async def run_weather_server():
-    """Run the example weather server for testing."""
-    import sys
-    import subprocess
-    
-    print("Starting example weather server...")
-    
-    # Run the weather server with SSE transport
-    process = subprocess.Popen([
-        sys.executable,
-        "-c",
-        """
-import sys
-sys.path.insert(0, '.')
-from mcp.servers.example_weather_server import mcp
-mcp.run(transport='sse', port=8001)
-"""
-    ])
-    
-    # Give the server time to start
-    await asyncio.sleep(2)
-    
-    return process
-
-
-async def main():
-    """Main test function."""
-    print("MCP Registry Integration Test")
-    print("=" * 50)
-    
-    # Start the weather server
-    weather_process = await run_weather_server()
-    
-    try:
-        # Run the integration test
-        await test_registry_integration()
-        
-    finally:
-        # Clean up
-        print("\nCleaning up...")
-        weather_process.terminate()
-        weather_process.wait()
-    
-    print("\nTest complete!")
+        finally:
+            for process in processes:
+                process.terminate()
+                process.wait()
+    print("OK")
 
 
 if __name__ == "__main__":
-    asyncio.run(main()) 
+    main()
