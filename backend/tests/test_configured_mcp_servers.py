@@ -170,6 +170,15 @@ def test_seeded_agents_use_configured_servers(owner_file):
     assert used <= configured_servers().keys()
 
 
+def test_owner_chooses_where_memories_are_stored(owner_file, monkeypatch):
+    monkeypatch.delenv("MEMORY_FILE_PATH", raising=False)
+    assert configured_servers()["memory"]["env"] == {}  # the package's default
+    monkeypatch.setenv("MEMORY_FILE_PATH", "/app/data/memory.jsonl")
+    assert configured_servers()["memory"]["env"] == {
+        "MEMORY_FILE_PATH": "/app/data/memory.jsonl"
+    }
+
+
 # --- Creating and editing ----------------------------------------------------
 
 

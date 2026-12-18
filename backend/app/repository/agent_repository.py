@@ -30,6 +30,7 @@ Performance considerations:
 
 from __future__ import annotations
 
+import json
 import logging
 from typing import List, Optional, Dict, Any
 from datetime import datetime
@@ -45,6 +46,15 @@ from app.models.agent_models import (
 )
 
 logger = logging.getLogger(__name__)
+
+_JSONB_COLUMNS = {"personality_traits", "capabilities", "mcp_servers", "custom_tools"}
+
+
+def _to_jsonb(value: Any) -> Optional[str]:
+    """The driver takes JSONB values as JSON text. None stays SQL NULL."""
+    if value is None:
+        return None
+    return json.dumps(value, default=lambda model: model.model_dump())
 
 
 # =============================================================================
@@ -342,37 +352,6 @@ async def create_agent(agent: AgentConfig) -> str:
     """
 
     try:
-        import json
-
-        # Serialize complex types to JSON strings for JSONB columns
-        personality_json = (
-            json.dumps(agent.personality_traits) if agent.personality_traits else "{}"
-        )
-        capabilities_json = (
-            json.dumps(
-                [
-                    c.model_dump() if hasattr(c, "model_dump") else c
-                    for c in agent.capabilities
-                ]
-            )
-            if agent.capabilities
-            else "[]"
-        )
-        interests_list = agent.interests if agent.interests else []
-        mcp_servers_json = (
-            json.dumps(
-                [
-                    s.model_dump() if hasattr(s, "model_dump") else s
-                    for s in agent.mcp_servers
-                ]
-            )
-            if agent.mcp_servers
-            else "[]"
-        )
-        custom_tools_json = (
-            json.dumps(agent.custom_tools) if agent.custom_tools else "[]"
-        )
-
         async with pool.acquire() as conn:
             result = await conn.fetchval(
                 query,
@@ -383,11 +362,11 @@ async def create_agent(agent: AgentConfig) -> str:
                 agent.avatar_url,
                 agent.description,
                 agent.system_prompt,
-                personality_json,
-                capabilities_json,
-                interests_list,
-                mcp_servers_json,
-                custom_tools_json,
+                _to_jsonb(agent.personality_traits or {}),
+                _to_jsonb(agent.capabilities or []),
+                agent.interests or [],
+                _to_jsonb(agent.mcp_servers or []),
+                _to_jsonb(agent.custom_tools or []),
                 agent.consciousness_phase,
                 agent.is_active,
                 agent.current_status,
@@ -460,7 +439,7 @@ async def update_agent(agent_id: str, updates: Dict[str, Any]) -> None:
 
     for i, (key, value) in enumerate(updates.items(), start=1):
         set_clauses.append(f"{key} = ${i}")
-        params.append(value)
+        params.append(_to_jsonb(value) if key in _JSONB_COLUMNS else value)
 
     # Add agent_id as the last parameter
     params.append(agent_id)
