@@ -35,8 +35,10 @@ import os
 from typing import Dict, Optional
 from datetime import datetime, timedelta
 
+from langchain.agents import create_agent
+from langchain.agents.middleware import ModelCallLimitMiddleware, wrap_tool_call
 from langchain_core.language_models import BaseChatModel
-from langgraph.prebuilt import create_react_agent
+from langchain_core.messages import ToolMessage
 from langchain_core.runnables import Runnable
 
 from app.dependencies import get_local_chat_model
@@ -46,6 +48,28 @@ from app.services.agent_mcp_service import get_agent_mcp_service
 from app.services.llm_provider import build_chat_model
 
 logger = logging.getLogger(__name__)
+
+# Model calls per agent run. create_agent sets no limit of its own (its recursion
+# limit is 9,999), so an agent that keeps calling tools would not stop.
+_MAX_MODEL_CALLS = 13
+
+
+@wrap_tool_call
+async def _plain_text_tool_results(request, handler):
+    """Send text-only tool results as one string.
+
+    MCP tools return a list of text blocks. Some local OpenAI-compatible servers
+    split such a list into messages that no longer belong to the tool call.
+    """
+    result = await handler(request)
+    if (
+        isinstance(result, ToolMessage)
+        and isinstance(result.content, list)
+        and all(isinstance(b, dict) and b.get("type") == "text" for b in result.content)
+    ):
+        text = "\n".join(b["text"] for b in result.content)
+        return result.model_copy(update={"content": text})
+    return result
 
 
 class AgentInstance:
@@ -268,11 +292,15 @@ class AgentFactoryService:
 
             # 4. Create LangGraph ReAct agent
             # ReAct = Reasoning + Acting (thinks step-by-step, uses tools)
-            agent = create_react_agent(
+            agent = create_agent(
                 model=llm_with_personality,
                 tools=tools,
                 # System prompt defines the agent's personality and behavior
-                prompt=config.system_prompt,
+                system_prompt=config.system_prompt,
+                middleware=[
+                    ModelCallLimitMiddleware(run_limit=_MAX_MODEL_CALLS),
+                    _plain_text_tool_results,
+                ],
             )
 
             # 5. Wrap in AgentInstance

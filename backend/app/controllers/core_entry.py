@@ -68,7 +68,7 @@ def _llm_or_stub(
         return build_chat_model(chosen_model, temperature=0.2 if include_temp else None)
 
     try:
-        return _make(True).invoke(prompts).content  # type: ignore[attr-defined]
+        return _make(True).invoke(prompts).text  # type: ignore[attr-defined]
     except Exception as exc:  # noqa: BLE001
         # If a custom temperature was the cause, retry once without it.
         msg_text = str(exc).lower()
@@ -76,7 +76,7 @@ def _llm_or_stub(
             "unsupported" in msg_text or "does not support" in msg_text
         ):
             try:
-                return _make(False).invoke(prompts).content  # type: ignore[attr-defined]
+                return _make(False).invoke(prompts).text  # type: ignore[attr-defined]
             except Exception as exc2:  # noqa: BLE001
                 return (
                     f"[LLM error: {exc2}]\nSystem: {system_prompt}\nUser: {user_input}"

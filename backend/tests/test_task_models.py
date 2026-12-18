@@ -27,7 +27,6 @@ from app.models.task_models import (
 )
 from uuid import uuid4
 
-
 # ===========================================================================
 # Task — priority bounds and defaults
 # ===========================================================================

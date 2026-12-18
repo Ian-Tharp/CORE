@@ -3,6 +3,27 @@
 
 ---
 
+## Session: December 18, 2026 — LangChain 1.x
+
+### Backend moved to LangChain 1.x, the OpenAI 3.x SDK and the Anthropic 2.x SDK
+Clears all known vulnerabilities in the backend's Python packages. Stored runs load unchanged.
+
+**Upgrade notes:**
+- Run `uv sync` in `backend/` (or rebuild the image). Formatting now needs black 26.
+- An agent run stops after 13 model calls, as before, but now replies that it hit the limit instead
+  of failing without a reply.
+- An engine run that uses every retry of every plan revision now finishes with a low-confidence
+  answer. It used to fail at LangGraph's limit of 25 steps.
+- OpenAI models that only exist on the Responses API (such as `gpt-5-pro`) now work for agents. GPT-6
+  models use that API when they have tools. A proxy set with `OPENAI_BASE_URL` must support it.
+- Anthropic requests send the key as `Authorization: Bearer`, not `x-api-key`, and use API version
+  `2026-10-21`. This matters only if a proxy reads that header.
+- `langchain-community`, `langchain-postgres`, `fastmcp` and `langmem` are no longer installed. CORE
+  did not use them.
+**Status:** ✅ Complete
+
+---
+
 ## Session: December 18, 2026 — MCP servers are the owner's choice
 
 ### Agents can only use MCP servers the owner has configured

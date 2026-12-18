@@ -9,7 +9,6 @@ import pytest
 from unittest.mock import MagicMock, patch, call
 from app.core.agents.comprehension_agent import ComprehensionAgent
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------

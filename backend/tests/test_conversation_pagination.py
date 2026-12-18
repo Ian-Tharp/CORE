@@ -14,7 +14,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from tests.test_communication_pagination import _make_db_pool_mock
 
-
 # ---------------------------------------------------------------------------
 # count_conversations — unit tests
 # ---------------------------------------------------------------------------

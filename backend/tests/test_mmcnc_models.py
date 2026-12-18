@@ -31,7 +31,6 @@ from app.models.mmcnc_models import (
 )
 from uuid import uuid4
 
-
 # ===========================================================================
 # CreativeNode — NodeType Literal constraint
 # ===========================================================================

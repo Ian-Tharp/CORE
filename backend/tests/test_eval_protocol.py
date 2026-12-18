@@ -26,7 +26,6 @@ import pytest
 
 from app.eval import Verifier, VerifierResult
 
-
 # ===========================================================================
 # VerifierResult — defaults and bounds
 # ===========================================================================

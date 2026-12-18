@@ -12,7 +12,6 @@ from __future__ import annotations
 import pytest
 from app.core.middleware import RequestMetrics
 
-
 # ---------------------------------------------------------------------------
 # RequestMetrics.to_prometheus() — unit tests
 # ---------------------------------------------------------------------------

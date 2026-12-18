@@ -20,7 +20,6 @@ from app.config.startup_validator import (
     validate_startup_config,
 )
 
-
 # ─── Unit tests for individual validators ────────────────────────────────
 
 

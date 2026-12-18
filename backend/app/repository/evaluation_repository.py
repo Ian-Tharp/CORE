@@ -40,8 +40,7 @@ async def ensure_evaluation_tables() -> None:
 
     async with pool.acquire() as conn:
         # ── evaluations table ────────────────────────────────────────────
-        await conn.execute(
-            """
+        await conn.execute("""
             CREATE TABLE IF NOT EXISTS evaluations (
                 id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                 task_id UUID NOT NULL,
@@ -99,8 +98,7 @@ async def ensure_evaluation_tables() -> None:
                 
                 CHECK (verdict IN ('approve', 'retry', 'refine', 'escalate'))
             )
-        """
-        )
+        """)
 
         # ── indexes ──────────────────────────────────────────────────────
         await conn.execute(

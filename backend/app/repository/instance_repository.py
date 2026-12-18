@@ -77,8 +77,7 @@ async def ensure_instance_tables() -> None:
 
     async with pool.acquire() as conn:
         # Create agent_instances table
-        await conn.execute(
-            """
+        await conn.execute("""
             CREATE TABLE IF NOT EXISTS agent_instances (
                 id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                 container_id VARCHAR(64) UNIQUE,
@@ -92,12 +91,10 @@ async def ensure_instance_tables() -> None:
                 created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
                 stopped_at TIMESTAMP WITH TIME ZONE
             )
-        """
-        )
+        """)
 
         # Create instance_trust_metrics table
-        await conn.execute(
-            """
+        await conn.execute("""
             CREATE TABLE IF NOT EXISTS instance_trust_metrics (
                 id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                 agent_instance_id UUID REFERENCES agent_instances(id) ON DELETE CASCADE,
@@ -109,8 +106,7 @@ async def ensure_instance_tables() -> None:
                 avg_task_duration_ms FLOAT,
                 last_updated TIMESTAMP WITH TIME ZONE DEFAULT NOW()
             )
-        """
-        )
+        """)
 
         # Create indexes
         await conn.execute(
@@ -604,11 +600,9 @@ async def get_instances_with_trust_metrics(
 
     if min_trust_score:
         param_count += 1
-        conditions.append(
-            f"""
+        conditions.append(f"""
             (t.tasks_completed + 1.0) / (t.tasks_completed + t.tasks_failed + 1.0) >= ${param_count}
-        """
-        )
+        """)
         params.append(min_trust_score)
 
     where_clause = ""

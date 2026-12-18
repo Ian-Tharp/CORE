@@ -19,7 +19,6 @@ from app.services.title_generation_service import (
     generate_conversation_title,
 )
 
-
 # ===========================================================================
 # _clean_title — pure string transformation
 # ===========================================================================

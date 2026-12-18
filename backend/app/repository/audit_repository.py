@@ -30,8 +30,7 @@ async def ensure_audit_tables() -> None:
     pool = await get_db_pool()
     async with pool.acquire() as conn:
         async with conn.transaction():
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS audit_log (
                     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                     timestamp TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -44,8 +43,7 @@ async def ensure_audit_tables() -> None:
                     correlation_id VARCHAR(64),
                     outcome VARCHAR(32) NOT NULL DEFAULT 'success'
                 )
-                """
-            )
+                """)
             # Indexes for common query patterns
             await conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_audit_log_timestamp ON audit_log(timestamp DESC)"

@@ -103,8 +103,7 @@ async def list_agents(
 
     # Build dynamic query based on filters
     # Using parameterized queries for security and performance
-    query_parts = [
-        """
+    query_parts = ["""
         SELECT
             agent_id, agent_name, agent_type, display_name, avatar_url,
             description, system_prompt, personality_traits, capabilities,
@@ -112,8 +111,7 @@ async def list_agents(
             is_active, current_status, created_at, updated_at, version, author, model
         FROM agents
         WHERE 1=1
-        """
-    ]
+        """]
 
     params: List[Any] = []
 
@@ -139,15 +137,13 @@ async def list_agents(
         search_pattern = f"%{search_query}%"
         params.append(search_pattern)
         param_idx = len(params)
-        query_parts.append(
-            f"""
+        query_parts.append(f"""
             AND (
                 agent_name ILIKE ${param_idx}
                 OR description ILIKE ${param_idx}
                 OR array_to_string(interests, ' ') ILIKE ${param_idx}
             )
-        """
-        )
+        """)
 
     if tags is not None and len(tags) > 0:
         # Tag filtering: agent must have ALL specified tags
@@ -702,13 +698,11 @@ async def get_all_tags(
 
     # unnest(interests) expands the TEXT[] array into individual rows
     # so we can GROUP BY and COUNT each unique tag
-    query_parts = [
-        """
+    query_parts = ["""
         SELECT tag, COUNT(*) as count
         FROM agents, unnest(interests) AS tag
         WHERE 1=1
-        """
-    ]
+        """]
 
     params: List[Any] = []
 
@@ -776,8 +770,7 @@ async def search_agents_fulltext(
 
     # Build query with relevance scoring
     # Higher weight for name matches, lower for system_prompt
-    query_parts = [
-        f"""
+    query_parts = [f"""
         SELECT
             agent_id, agent_name, agent_type, display_name, avatar_url,
             description, system_prompt, personality_traits, capabilities,
@@ -796,8 +789,7 @@ async def search_agents_fulltext(
             OR array_to_string(interests, ' ') ILIKE $1
             OR system_prompt ILIKE $1
         )
-        """
-    ]
+        """]
 
     if agent_type is not None:
         params.append(agent_type)
