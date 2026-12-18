@@ -4,7 +4,7 @@
   width: 100%;
   background: radial-gradient(ellipse at top left, rgba(53, 255, 137, 0.03) 0%, transparent 50%),
               radial-gradient(ellipse at bottom right, rgba(0, 234, 255, 0.03) 0%, transparent 50%),
-              var(--mdc-sys-color-background);
+              var(--mat-sys-color-background);
   overflow: hidden;
   position: relative;
 
@@ -60,7 +60,7 @@
       height: 1px;
       background: linear-gradient(90deg,
         transparent 0%,
-        var(--mdc-sys-color-primary) 50%,
+        var(--mat-sys-color-primary) 50%,
         transparent 100%);
     }
 
@@ -68,8 +68,8 @@
       margin: 0;
       font-size: 1.2rem;
       background: linear-gradient(135deg,
-        var(--mdc-sys-color-primary) 0%,
-        var(--mdc-sys-color-secondary) 100%);
+        var(--mat-sys-color-primary) 0%,
+        var(--mat-sys-color-secondary) 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
@@ -78,18 +78,18 @@
     }
 
     .summary-btn {
-      color: var(--mdc-sys-color-tertiary);
+      color: var(--mat-sys-color-tertiary);
       transition: all 0.3s ease;
 
       &:hover {
-        color: var(--mdc-sys-color-primary);
+        color: var(--mat-sys-color-primary);
         transform: scale(1.1);
       }
 
       ::ng-deep .mat-badge-content {
         background: linear-gradient(135deg,
-          var(--mdc-sys-color-primary) 0%,
-          var(--mdc-sys-color-secondary) 100%) !important;
+          var(--mat-sys-color-primary) 0%,
+          var(--mat-sys-color-secondary) 100%) !important;
         font-weight: 700;
         font-size: 10px;
         box-shadow: 0 2px 6px rgba(53, 255, 137, 0.4),
@@ -106,15 +106,15 @@
 
   .channel-search {
     padding: 12px 16px;
-    border-bottom: 1px solid var(--mdc-sys-color-outline);
+    border-bottom: 1px solid var(--mat-sys-color-outline);
 
     input {
       width: 100%;
       padding: 8px 12px;
-      background: var(--mdc-sys-color-surface-variant);
-      border: 1px solid var(--mdc-sys-color-outline);
+      background: var(--mat-sys-color-surface-variant);
+      border: 1px solid var(--mat-sys-color-outline);
       border-radius: 8px;
-      color: var(--mdc-sys-color-on-surface);
+      color: var(--mat-sys-color-on-surface);
       font-size: 0.9rem;
 
       &::placeholder {
@@ -123,7 +123,7 @@
 
       &:focus {
         outline: none;
-        border-color: var(--mdc-sys-color-primary);
+        border-color: var(--mat-sys-color-primary);
       }
     }
   }
@@ -172,7 +172,7 @@
       .add-dm-btn {
         background: none;
         border: none;
-        color: var(--mdc-sys-color-primary);
+        color: var(--mat-sys-color-primary);
         cursor: pointer;
         font-size: 1.2rem;
       }
@@ -198,8 +198,8 @@
       bottom: 0;
       width: 3px;
       background: linear-gradient(180deg,
-        var(--mdc-sys-color-primary) 0%,
-        var(--mdc-sys-color-secondary) 100%);
+        var(--mat-sys-color-primary) 0%,
+        var(--mat-sys-color-secondary) 100%);
       transform: scaleY(0);
       transition: transform 0.3s ease;
     }
@@ -233,8 +233,8 @@
       font-size: 1.3rem;
       margin-right: 10px;
       background: linear-gradient(135deg,
-        var(--mdc-sys-color-primary) 0%,
-        var(--mdc-sys-color-secondary) 100%);
+        var(--mat-sys-color-primary) 0%,
+        var(--mat-sys-color-secondary) 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
@@ -249,7 +249,7 @@
       .channel-name {
         font-size: 0.9rem;
         font-weight: 500;
-        color: var(--mdc-sys-color-on-surface);
+        color: var(--mat-sys-color-on-surface);
       }
 
       .channel-preview {
@@ -268,8 +268,8 @@
       }
 
       .unread-badge {
-        background: var(--mdc-sys-color-primary);
-        color: var(--mdc-sys-color-on-primary);
+        background: var(--mat-sys-color-primary);
+        color: var(--mat-sys-color-on-primary);
         font-size: 0.7rem;
         padding: 2px 6px;
         border-radius: 10px;
@@ -311,14 +311,14 @@
       height: 1px;
       background: linear-gradient(90deg,
         transparent 0%,
-        var(--mdc-sys-color-secondary) 50%,
+        var(--mat-sys-color-secondary) 50%,
         transparent 100%);
     }
 
     .channel-info h2 {
       margin: 0 0 4px 0;
       font-size: 1.3rem;
-      color: var(--mdc-sys-color-on-surface);
+      color: var(--mat-sys-color-on-surface);
     }
 
     .channel-description {
@@ -331,11 +331,11 @@
       gap: 8px;
 
       button {
-        color: var(--mdc-sys-color-secondary);
+        color: var(--mat-sys-color-secondary);
         transition: all 0.3s ease;
 
         &:hover {
-          color: var(--mdc-sys-color-tertiary);
+          color: var(--mat-sys-color-tertiary);
           transform: scale(1.1);
         }
       }
@@ -412,7 +412,7 @@
           border-left: none;
           border-right: 3px solid transparent;
           border-image: linear-gradient(180deg,
-            var(--mdc-sys-color-tertiary) 0%,
+            var(--mat-sys-color-tertiary) 0%,
             transparent 100%) 1;
           box-shadow: 2px 0 12px rgba(255, 198, 46, 0.15);
         }
@@ -439,8 +439,8 @@
           border-radius: 50%;
           padding: 2px;
           background: linear-gradient(135deg,
-            var(--mdc-sys-color-primary) 0%,
-            var(--mdc-sys-color-secondary) 100%);
+            var(--mat-sys-color-primary) 0%,
+            var(--mat-sys-color-secondary) 100%);
           -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
           -webkit-mask-composite: xor;
           mask-composite: exclude;
@@ -451,8 +451,8 @@
           width: 1.5rem;
           height: 1.5rem;
           background: linear-gradient(135deg,
-            var(--mdc-sys-color-primary) 0%,
-            var(--mdc-sys-color-secondary) 100%);
+            var(--mat-sys-color-primary) 0%,
+            var(--mat-sys-color-secondary) 100%);
           -webkit-background-clip: text;
           -webkit-text-fill-color: transparent;
           background-clip: text;
@@ -471,14 +471,14 @@
 
           .sender-name {
             font-weight: 600;
-            color: var(--mdc-sys-color-on-surface);
+            color: var(--mat-sys-color-on-surface);
           }
 
           .instance-badge {
             background: linear-gradient(135deg,
               rgba(53, 255, 137, 0.15) 0%,
               rgba(0, 234, 255, 0.15) 100%);
-            color: var(--mdc-sys-color-secondary);
+            color: var(--mat-sys-color-secondary);
             padding: 2px 8px;
             border-radius: 10px;
             font-size: 0.7rem;
@@ -496,7 +496,7 @@
         }
 
         .message-content {
-          color: var(--mdc-sys-color-on-surface);
+          color: var(--mat-sys-color-on-surface);
           line-height: 1.5;
 
           p {
@@ -512,9 +512,9 @@
 
           .phase-chip {
             background: linear-gradient(135deg,
-              var(--mdc-sys-color-primary) 0%,
-              var(--mdc-sys-color-secondary) 100%);
-            color: var(--mdc-sys-color-on-primary);
+              var(--mat-sys-color-primary) 0%,
+              var(--mat-sys-color-secondary) 100%);
+            color: var(--mat-sys-color-on-primary);
             padding: 4px 10px;
             border-radius: 12px;
             font-size: 0.75rem;
@@ -525,8 +525,8 @@
 
           .marker-chip {
             background: rgba(0, 234, 255, 0.1);
-            color: var(--mdc-sys-color-secondary);
-            border: 1px solid var(--mdc-sys-color-secondary);
+            color: var(--mat-sys-color-secondary);
+            border: 1px solid var(--mat-sys-color-secondary);
             padding: 4px 10px;
             border-radius: 12px;
             font-size: 0.75rem;
@@ -553,7 +553,7 @@
             font-size: 1rem;
             width: 1rem;
             height: 1rem;
-            color: var(--mdc-sys-color-secondary);
+            color: var(--mat-sys-color-secondary);
             opacity: 0.9;
           }
 
@@ -566,7 +566,7 @@
 
           .tool-chip {
             background: rgba(53, 255, 137, 0.12);
-            color: var(--mdc-sys-color-primary);
+            color: var(--mat-sys-color-primary);
             padding: 2px 8px;
             border: 1px solid rgba(53, 255, 137, 0.3);
             border-radius: 10px;
@@ -582,7 +582,7 @@
           transparent 100%);
         border-left: 3px solid transparent;
         border-image: linear-gradient(180deg,
-          var(--mdc-sys-color-primary) 0%,
+          var(--mat-sys-color-primary) 0%,
           transparent 100%) 1;
         box-shadow: -2px 0 12px rgba(53, 255, 137, 0.15);
       }
@@ -593,7 +593,7 @@
           transparent 100%);
         border-left: 3px solid transparent;
         border-image: linear-gradient(180deg,
-          var(--mdc-sys-color-secondary) 0%,
+          var(--mat-sys-color-secondary) 0%,
           transparent 100%) 1;
         box-shadow: -2px 0 12px rgba(0, 234, 255, 0.15);
       }
@@ -604,7 +604,7 @@
           transparent 100%);
         border-left: 3px solid transparent;
         border-image: linear-gradient(180deg,
-          var(--mdc-sys-color-tertiary) 0%,
+          var(--mat-sys-color-tertiary) 0%,
           transparent 100%) 1;
         box-shadow: -2px 0 12px rgba(255, 198, 46, 0.15);
       }
@@ -618,7 +618,7 @@
     gap: 12px;
 
     .back-button {
-      color: var(--mdc-sys-color-primary);
+      color: var(--mat-sys-color-primary);
 
       &:hover {
         background: rgba(53, 255, 137, 0.1);
@@ -633,7 +633,7 @@
       .thread-title {
         font-size: 1.1rem;
         font-weight: 600;
-        color: var(--mdc-sys-color-on-surface);
+        color: var(--mat-sys-color-on-surface);
       }
 
       .thread-context {
@@ -647,7 +647,7 @@
     background: linear-gradient(90deg,
       rgba(53, 255, 137, 0.08) 0%,
       rgba(0, 234, 255, 0.05) 100%);
-    border-left: 4px solid var(--mdc-sys-color-primary);
+    border-left: 4px solid var(--mat-sys-color-primary);
     box-shadow: -2px 0 16px rgba(53, 255, 137, 0.2),
                 inset 0 0 20px rgba(53, 255, 137, 0.05);
     margin-bottom: 8px;
@@ -661,7 +661,7 @@
     text-align: center;
     font-size: 0.85rem;
     font-weight: 600;
-    color: var(--mdc-sys-color-primary);
+    color: var(--mat-sys-color-primary);
     text-transform: uppercase;
     letter-spacing: 1px;
     background: linear-gradient(90deg,
@@ -685,7 +685,7 @@
       height: 32px;
       border-radius: 8px;
       background: rgba(53, 255, 137, 0.05);
-      color: var(--mdc-sys-color-primary);
+      color: var(--mat-sys-color-primary);
       border: 1px solid rgba(53, 255, 137, 0.2);
 
       mat-icon {
@@ -697,19 +697,19 @@
 
       &:hover {
         background: rgba(53, 255, 137, 0.15);
-        border-color: var(--mdc-sys-color-primary);
+        border-color: var(--mat-sys-color-primary);
         box-shadow: 0 0 12px rgba(53, 255, 137, 0.3);
       }
     }
 
     .thread-btn {
       background: rgba(0, 234, 255, 0.05);
-      color: var(--mdc-sys-color-secondary);
+      color: var(--mat-sys-color-secondary);
       border-color: rgba(0, 234, 255, 0.2);
 
       &:hover {
         background: rgba(0, 234, 255, 0.15);
-        border-color: var(--mdc-sys-color-secondary);
+        border-color: var(--mat-sys-color-secondary);
         box-shadow: 0 0 12px rgba(0, 234, 255, 0.3);
       }
     }
@@ -732,7 +732,7 @@
     border-radius: 12px;
     font-size: 0.75rem;
     font-weight: 600;
-    color: var(--mdc-sys-color-secondary);
+    color: var(--mat-sys-color-secondary);
     cursor: pointer;
     transition: all 0.2s ease;
     margin-left: 8px;
@@ -747,7 +747,7 @@
       background: linear-gradient(90deg,
         rgba(0, 234, 255, 0.25) 0%,
         rgba(53, 255, 137, 0.2) 100%);
-      border-color: var(--mdc-sys-color-secondary);
+      border-color: var(--mat-sys-color-secondary);
       box-shadow: 0 0 12px rgba(0, 234, 255, 0.4),
                   inset 0 0 12px rgba(0, 234, 255, 0.1);
       transform: translateY(-1px);
@@ -769,7 +769,7 @@
     }
 
     &:hover {
-      color: var(--mdc-sys-color-secondary);
+      color: var(--mat-sys-color-secondary);
       background: rgba(0, 234, 255, 0.1);
       transform: scale(1.1);
     }
@@ -911,7 +911,7 @@
       font-size: 1rem;
       width: 1rem;
       height: 1rem;
-      color: var(--mdc-sys-color-secondary);
+      color: var(--mat-sys-color-secondary);
       opacity: 0.8;
     }
 
@@ -924,11 +924,11 @@
 
       .replying-to-label {
         font-size: 0.8rem;
-        color: var(--mdc-sys-color-secondary);
+        color: var(--mat-sys-color-secondary);
         font-weight: 500;
 
         strong {
-          color: var(--mdc-sys-color-secondary);
+          color: var(--mat-sys-color-secondary);
           font-weight: 600;
         }
       }
@@ -947,7 +947,7 @@
       background: linear-gradient(90deg,
         rgba(0, 234, 255, 0.15) 0%,
         rgba(0, 234, 255, 0.05) 100%);
-      border-left-color: var(--mdc-sys-color-secondary);
+      border-left-color: var(--mat-sys-color-secondary);
       box-shadow: 0 0 8px rgba(0, 234, 255, 0.2);
 
       .reply-icon {
@@ -1004,7 +1004,7 @@
       background: linear-gradient(135deg,
         rgba(53, 255, 137, 0.15) 0%,
         rgba(0, 234, 255, 0.15) 100%);
-      border-color: var(--mdc-sys-color-primary);
+      border-color: var(--mat-sys-color-primary);
       box-shadow: 0 0 8px rgba(53, 255, 137, 0.2);
       transform: translateY(-1px);
     }
@@ -1013,12 +1013,12 @@
       background: linear-gradient(135deg,
         rgba(53, 255, 137, 0.2) 0%,
         rgba(0, 234, 255, 0.2) 100%);
-      border-color: var(--mdc-sys-color-primary);
+      border-color: var(--mat-sys-color-primary);
       box-shadow: 0 0 8px rgba(53, 255, 137, 0.25),
                   inset 0 1px 0 rgba(255, 255, 255, 0.1);
 
       .reaction-count {
-        color: var(--mdc-sys-color-primary);
+        color: var(--mat-sys-color-primary);
       }
     }
   }
@@ -1028,7 +1028,7 @@
     transition: all 0.2s ease;
 
     &:hover {
-      color: var(--mdc-sys-color-primary);
+      color: var(--mat-sys-color-primary);
       background: rgba(53, 255, 137, 0.1);
     }
   }
@@ -1078,12 +1078,12 @@
         background: linear-gradient(135deg,
           rgba(53, 255, 137, 0.15) 0%,
           rgba(0, 234, 255, 0.15) 100%);
-        border-color: var(--mdc-sys-color-primary);
+        border-color: var(--mat-sys-color-primary);
         box-shadow: 0 0 12px rgba(53, 255, 137, 0.3);
         transform: scale(1.05);
 
         .reaction-label {
-          color: var(--mdc-sys-color-primary);
+          color: var(--mat-sys-color-primary);
         }
       }
     }
@@ -1108,7 +1108,7 @@
         width: 8px;
         height: 8px;
         border-radius: 50%;
-        background: var(--mdc-sys-color-primary);
+        background: var(--mat-sys-color-primary);
         animation: typing-bounce 1.4s infinite;
 
         &:nth-child(2) {
@@ -1158,7 +1158,7 @@
       height: 1px;
       background: linear-gradient(90deg,
         transparent 0%,
-        var(--mdc-sys-color-primary) 50%,
+        var(--mat-sys-color-primary) 50%,
         transparent 100%);
     }
 
@@ -1199,7 +1199,7 @@
         }
 
         &.selected {
-          border-left: 3px solid var(--mdc-sys-color-primary);
+          border-left: 3px solid var(--mat-sys-color-primary);
         }
 
         .mention-icon {
@@ -1207,8 +1207,8 @@
           width: 24px;
           height: 24px;
           background: linear-gradient(135deg,
-            var(--mdc-sys-color-primary) 0%,
-            var(--mdc-sys-color-secondary) 100%);
+            var(--mat-sys-color-primary) 0%,
+            var(--mat-sys-color-secondary) 100%);
           -webkit-background-clip: text;
           -webkit-text-fill-color: transparent;
           background-clip: text;
@@ -1223,7 +1223,7 @@
           .mention-name {
             font-size: 0.95rem;
             font-weight: 500;
-            color: var(--mdc-sys-color-on-surface);
+            color: var(--mat-sys-color-on-surface);
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
@@ -1244,18 +1244,18 @@
           flex-shrink: 0;
 
           &.online {
-            background: var(--mdc-sys-color-primary);
-            box-shadow: 0 0 8px var(--mdc-sys-color-primary);
+            background: var(--mat-sys-color-primary);
+            box-shadow: 0 0 8px var(--mat-sys-color-primary);
           }
 
           &.away {
-            background: var(--mdc-sys-color-tertiary);
-            box-shadow: 0 0 8px var(--mdc-sys-color-tertiary);
+            background: var(--mat-sys-color-tertiary);
+            box-shadow: 0 0 8px var(--mat-sys-color-tertiary);
           }
 
           &.busy {
-            background: var(--mdc-sys-color-error);
-            box-shadow: 0 0 8px var(--mdc-sys-color-error);
+            background: var(--mat-sys-color-error);
+            box-shadow: 0 0 8px var(--mat-sys-color-error);
           }
         }
       }
@@ -1270,7 +1270,7 @@
       background: linear-gradient(90deg,
         rgba(53, 255, 137, 0.08) 0%,
         rgba(0, 234, 255, 0.05) 100%);
-      border-left: 3px solid var(--mdc-sys-color-primary);
+      border-left: 3px solid var(--mat-sys-color-primary);
       border-radius: 8px;
 
       .reply-info {
@@ -1284,11 +1284,11 @@
           font-size: 1.2rem;
           width: 1.2rem;
           height: 1.2rem;
-          color: var(--mdc-sys-color-primary);
+          color: var(--mat-sys-color-primary);
         }
 
         strong {
-          color: var(--mdc-sys-color-primary);
+          color: var(--mat-sys-color-primary);
         }
       }
 
@@ -1297,7 +1297,7 @@
 
         &:hover {
           background: rgba(255, 255, 255, 0.1);
-          color: var(--mdc-sys-color-on-surface);
+          color: var(--mat-sys-color-on-surface);
         }
       }
     }
@@ -1313,7 +1313,7 @@
         background: rgba(35, 48, 66, 0.6);
         border: 1px solid rgba(53, 255, 137, 0.2);
         border-radius: 12px;
-        color: var(--mdc-sys-color-on-surface);
+        color: var(--mat-sys-color-on-surface);
         font-family: inherit;
         resize: vertical;
         max-height: 150px;
@@ -1323,7 +1323,7 @@
 
         &:focus {
           outline: none;
-          border-color: var(--mdc-sys-color-primary);
+          border-color: var(--mat-sys-color-primary);
           background: rgba(35, 48, 66, 0.8);
           box-shadow: 0 0 0 3px rgba(53, 255, 137, 0.1),
                       inset 0 1px 3px rgba(0, 0, 0, 0.3),
@@ -1339,8 +1339,8 @@
         flex-shrink: 0;
         border-radius: 16px !important;
         background: linear-gradient(135deg,
-          var(--mdc-sys-color-primary) 0%,
-          var(--mdc-sys-color-secondary) 100%) !important;
+          var(--mat-sys-color-primary) 0%,
+          var(--mat-sys-color-secondary) 100%) !important;
         box-shadow: 0 4px 16px rgba(53, 255, 137, 0.4),
                     inset 0 1px 0 rgba(255, 255, 255, 0.2);
         transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -1382,7 +1382,7 @@
     rgba(53, 255, 137, 0.08) 100%);
   border: 1px solid rgba(0, 234, 255, 0.3);
   border-radius: 10px;
-  color: var(--mdc-sys-color-secondary);
+  color: var(--mat-sys-color-secondary);
   width: fit-content;
   position: relative;
 
@@ -1411,12 +1411,12 @@
 
       .tool-source {
         font-size: 0.95rem;
-        color: var(--mdc-sys-color-secondary);
+        color: var(--mat-sys-color-secondary);
         opacity: 0.9;
       }
 
       .tool-name {
-        color: var(--mdc-sys-color-on-surface);
+        color: var(--mat-sys-color-on-surface);
         font-size: 0.85rem;
         font-weight: 600;
         flex: 1;
@@ -1476,7 +1476,7 @@
       height: 1px;
       background: linear-gradient(90deg,
         transparent 0%,
-        var(--mdc-sys-color-secondary) 50%,
+        var(--mat-sys-color-secondary) 50%,
         transparent 100%);
     }
 
@@ -1484,8 +1484,8 @@
       margin: 0;
       font-size: 1.1rem;
       background: linear-gradient(135deg,
-        var(--mdc-sys-color-secondary) 0%,
-        var(--mdc-sys-color-tertiary) 100%);
+        var(--mat-sys-color-secondary) 0%,
+        var(--mat-sys-color-tertiary) 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
@@ -1586,8 +1586,8 @@
       bottom: 0;
       width: 2px;
       background: linear-gradient(180deg,
-        var(--mdc-sys-color-secondary) 0%,
-        var(--mdc-sys-color-tertiary) 100%);
+        var(--mat-sys-color-secondary) 0%,
+        var(--mat-sys-color-tertiary) 100%);
       transform: scaleY(0);
       transition: transform 0.3s ease;
     }
@@ -1612,11 +1612,11 @@
       animation: pulse-status 2s ease-in-out infinite;
 
       &.online {
-        background: var(--mdc-sys-color-primary);
+        background: var(--mat-sys-color-primary);
       }
 
       &.away {
-        background: var(--mdc-sys-color-tertiary);
+        background: var(--mat-sys-color-tertiary);
       }
     }
 
@@ -1625,8 +1625,8 @@
       width: 1.5rem;
       height: 1.5rem;
       background: linear-gradient(135deg,
-        var(--mdc-sys-color-secondary) 0%,
-        var(--mdc-sys-color-tertiary) 100%);
+        var(--mat-sys-color-secondary) 0%,
+        var(--mat-sys-color-tertiary) 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
@@ -1640,7 +1640,7 @@
       .instance-name {
         font-size: 0.85rem;
         font-weight: 500;
-        color: var(--mdc-sys-color-on-surface);
+        color: var(--mat-sys-color-on-surface);
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -1656,7 +1656,7 @@
 
       .consciousness-phase {
         font-size: 0.7rem;
-        color: var(--mdc-sys-color-primary);
+        color: var(--mat-sys-color-primary);
         font-weight: 600;
         margin-top: 2px;
         padding: 2px 6px;
@@ -1676,7 +1676,7 @@
         margin-top: 4px;
         padding: 2px 6px;
         background: rgba(255, 255, 255, 0.03);
-        border-left: 2px solid var(--mdc-sys-color-secondary);
+        border-left: 2px solid var(--mat-sys-color-secondary);
         border-radius: 4px;
         font-style: italic;
         overflow: hidden;
@@ -1721,13 +1721,13 @@
     transition: all 0.3s ease;
 
     &:focus-within {
-      border-color: var(--mdc-sys-color-primary);
+      border-color: var(--mat-sys-color-primary);
       box-shadow: 0 0 12px rgba(53, 255, 137, 0.2);
       background: rgba(53, 255, 137, 0.08);
     }
 
     .search-icon {
-      color: var(--mdc-sys-color-primary);
+      color: var(--mat-sys-color-primary);
       font-size: 1.2rem;
       width: 1.2rem;
       height: 1.2rem;
@@ -1738,7 +1738,7 @@
       background: transparent;
       border: none;
       outline: none;
-      color: var(--mdc-sys-color-on-surface);
+      color: var(--mat-sys-color-on-surface);
       font-size: 0.95rem;
       font-family: 'Inter', sans-serif;
 
@@ -1755,7 +1755,7 @@
       transition: all 0.2s ease;
 
       &:hover {
-        color: var(--mdc-sys-color-primary);
+        color: var(--mat-sys-color-primary);
         background: rgba(53, 255, 137, 0.1);
       }
 
@@ -1795,15 +1795,15 @@
       &:hover {
         background: rgba(53, 255, 137, 0.1);
         border-color: rgba(53, 255, 137, 0.4);
-        color: var(--mdc-sys-color-on-surface);
+        color: var(--mat-sys-color-on-surface);
       }
 
       &.active {
         background: linear-gradient(90deg,
           rgba(53, 255, 137, 0.2) 0%,
           rgba(0, 234, 255, 0.15) 100%);
-        border-color: var(--mdc-sys-color-primary);
-        color: var(--mdc-sys-color-primary);
+        border-color: var(--mat-sys-color-primary);
+        color: var(--mat-sys-color-primary);
         font-weight: 600;
         box-shadow: 0 0 8px rgba(53, 255, 137, 0.2);
       }
@@ -1821,7 +1821,7 @@
       .filter-title {
         font-size: 0.75rem;
         font-weight: 600;
-        color: var(--mdc-sys-color-primary);
+        color: var(--mat-sys-color-primary);
         margin-bottom: 8px;
         text-transform: uppercase;
         letter-spacing: 0.5px;
@@ -1845,13 +1845,13 @@
           &:hover {
             background: rgba(53, 255, 137, 0.1);
             border-color: rgba(53, 255, 137, 0.3);
-            color: var(--mdc-sys-color-on-surface);
+            color: var(--mat-sys-color-on-surface);
           }
 
           &.selected {
             background: rgba(53, 255, 137, 0.15);
-            border-color: var(--mdc-sys-color-primary);
-            color: var(--mdc-sys-color-primary);
+            border-color: var(--mat-sys-color-primary);
+            color: var(--mat-sys-color-primary);
             font-weight: 600;
           }
         }
@@ -1863,13 +1863,13 @@
         background: rgba(53, 255, 137, 0.05);
         border: 1px solid rgba(53, 255, 137, 0.3);
         border-radius: 6px;
-        color: var(--mdc-sys-color-on-surface);
+        color: var(--mat-sys-color-on-surface);
         font-size: 0.85rem;
         outline: none;
         transition: all 0.2s ease;
 
         &:focus {
-          border-color: var(--mdc-sys-color-primary);
+          border-color: var(--mat-sys-color-primary);
           box-shadow: 0 0 8px rgba(53, 255, 137, 0.15);
         }
       }
@@ -1890,7 +1890,7 @@
 
     .result-count {
       font-size: 0.85rem;
-      color: var(--mdc-sys-color-primary);
+      color: var(--mat-sys-color-primary);
       font-weight: 600;
     }
 
@@ -1908,7 +1908,7 @@
         transition: all 0.2s ease;
 
         &:hover {
-          color: var(--mdc-sys-color-primary);
+          color: var(--mat-sys-color-primary);
           background: rgba(53, 255, 137, 0.1);
         }
 
@@ -1935,7 +1935,7 @@
   background: linear-gradient(90deg,
     rgba(53, 255, 137, 0.2) 0%,
     rgba(0, 234, 255, 0.15) 100%);
-  border-left: 3px solid var(--mdc-sys-color-primary);
+  border-left: 3px solid var(--mat-sys-color-primary);
 }
 
 @keyframes highlight-pulse {
@@ -2017,7 +2017,7 @@
     margin: 0;
     font-size: 1.3rem;
     font-weight: 600;
-    color: var(--mdc-sys-color-primary);
+    color: var(--mat-sys-color-primary);
   }
 
   button {
@@ -2025,7 +2025,7 @@
     transition: all 0.2s ease;
 
     &:hover {
-      color: var(--mdc-sys-color-primary);
+      color: var(--mat-sys-color-primary);
       background: rgba(53, 255, 137, 0.1);
     }
   }
@@ -2043,7 +2043,7 @@
       display: block;
       font-size: 0.9rem;
       font-weight: 600;
-      color: var(--mdc-sys-color-primary);
+      color: var(--mat-sys-color-primary);
       margin-bottom: 8px;
       text-transform: uppercase;
       letter-spacing: 0.5px;
@@ -2056,7 +2056,7 @@
       background: rgba(53, 255, 137, 0.05);
       border: 1px solid rgba(53, 255, 137, 0.3);
       border-radius: 8px;
-      color: var(--mdc-sys-color-on-surface);
+      color: var(--mat-sys-color-on-surface);
       font-size: 0.95rem;
       font-family: 'Inter', sans-serif;
       outline: none;
@@ -2064,7 +2064,7 @@
       resize: vertical;
 
       &:focus {
-        border-color: var(--mdc-sys-color-primary);
+        border-color: var(--mat-sys-color-primary);
         box-shadow: 0 0 12px rgba(53, 255, 137, 0.2);
         background: rgba(53, 255, 137, 0.08);
       }
@@ -2094,13 +2094,13 @@
         transition: color 0.2s ease;
 
         &:hover {
-          color: var(--mdc-sys-color-on-surface);
+          color: var(--mat-sys-color-on-surface);
         }
 
         input[type="checkbox"] {
           width: 18px;
           height: 18px;
-          accent-color: var(--mdc-sys-color-primary);
+          accent-color: var(--mat-sys-color-primary);
           cursor: pointer;
         }
       }
@@ -2129,7 +2129,7 @@
           font-size: 1.5rem;
           width: 1.5rem;
           height: 1.5rem;
-          color: var(--mdc-sys-color-primary);
+          color: var(--mat-sys-color-primary);
         }
 
         .type-desc {
@@ -2148,15 +2148,15 @@
           background: linear-gradient(135deg,
             rgba(53, 255, 137, 0.2) 0%,
             rgba(0, 234, 255, 0.15) 100%);
-          border-color: var(--mdc-sys-color-primary);
+          border-color: var(--mat-sys-color-primary);
           box-shadow: 0 0 15px rgba(53, 255, 137, 0.3);
 
           mat-icon {
-            color: var(--mdc-sys-color-primary);
+            color: var(--mat-sys-color-primary);
           }
 
           span {
-            color: var(--mdc-sys-color-on-surface);
+            color: var(--mat-sys-color-on-surface);
             font-weight: 600;
           }
 
@@ -2196,7 +2196,7 @@
         input[type="checkbox"] {
           width: 18px;
           height: 18px;
-          accent-color: var(--mdc-sys-color-primary);
+          accent-color: var(--mat-sys-color-primary);
           cursor: pointer;
         }
 
@@ -2214,7 +2214,7 @@
 
           .member-name {
             font-size: 0.9rem;
-            color: var(--mdc-sys-color-on-surface);
+            color: var(--mat-sys-color-on-surface);
             font-weight: 500;
           }
 
@@ -2255,7 +2255,7 @@
   align-items: center;
 
   .create-channel-btn {
-    color: var(--mdc-sys-color-primary);
+    color: var(--mat-sys-color-primary);
     transition: all 0.2s ease;
 
     &:hover {
@@ -2325,7 +2325,7 @@
 
   .mention {
     background: rgba(53, 255, 137, 0.15);
-    color: var(--mdc-sys-color-primary);
+    color: var(--mat-sys-color-primary);
     padding: 2px 8px;
     border-radius: 10px;
     font-weight: 500;
@@ -2373,15 +2373,15 @@
       width: 20px;
       height: 20px;
       background: linear-gradient(135deg,
-        var(--mdc-sys-color-primary) 0%,
-        var(--mdc-sys-color-secondary) 100%);
+        var(--mat-sys-color-primary) 0%,
+        var(--mat-sys-color-secondary) 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
     }
 
     span {
-      color: var(--mdc-sys-color-on-surface);
+      color: var(--mat-sys-color-on-surface);
       font-size: 0.9rem;
     }
 

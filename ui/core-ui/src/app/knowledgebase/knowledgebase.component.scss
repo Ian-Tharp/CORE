@@ -545,15 +545,15 @@ $organic-gradient: radial-gradient(circle at 30% 30%, rgba($accent-gold, 0.2) 0%
                   /* Theming via color and MDC variable for strong override */
                   &.action-embed {
                     color: $secondary-teal !important;
-                    --mdc-icon-button-icon-color: #{$secondary-teal};
+                    --mat-icon-button-icon-color: #{$secondary-teal};
                   }
                   &.action-info {
                     color: $accent-gold !important;
-                    --mdc-icon-button-icon-color: #{$accent-gold};
+                    --mat-icon-button-icon-color: #{$accent-gold};
                   }
                   &.action-delete {
                     color: #f44336 !important;
-                    --mdc-icon-button-icon-color: #f44336;
+                    --mat-icon-button-icon-color: #f44336;
                   }
 
                   &:hover {

@@ -299,7 +299,7 @@
     }
 
     &.mat-mdc-icon-button {
-      --mdc-icon-button-state-layer-size: 0px;
+      --mat-icon-button-state-layer-size: 0px;
       --mat-icon-button-hover-state-layer-opacity: 0;
       --mat-icon-button-focus-state-layer-opacity: 0;
     }
@@ -324,7 +324,7 @@
 // Override Material Design button effects for side nav
 ::ng-deep .side-nav {
   .mat-mdc-icon-button {
-    --mdc-icon-button-state-layer-size: 0px !important;
+    --mat-icon-button-state-layer-size: 0px !important;
     --mat-icon-button-hover-state-layer-opacity: 0 !important;
     --mat-icon-button-focus-state-layer-opacity: 0 !important;
     --mat-icon-button-pressed-state-layer-opacity: 0 !important;

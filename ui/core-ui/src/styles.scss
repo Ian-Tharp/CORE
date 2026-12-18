@@ -6,7 +6,8 @@
 @use './solarpunk-theme' as solarpunk;
 @use './styles/agents/components' as *;
 
-@include mat.core();
+@include mat.elevation-classes();
+@include mat.app-background();
 
 :root {
   @include solarpunk.solarpunk-theme();
@@ -314,7 +315,7 @@ h1, h2, h3, h4, h5, h6,
 
 /* ── Progress Bars ────────────────────────────────────────────────────────── */
 .mat-mdc-progress-bar {
-  --mdc-linear-progress-track-color: rgba(255, 255, 255, 0.08);
+  --mat-progress-bar-track-color: rgba(255, 255, 255, 0.08);
   border-radius: 4px;
   overflow: hidden;
 
@@ -624,7 +625,7 @@ h1, h2, h3, h4, h5, h6,
 
 /* ── Snackbar / Toast ─────────────────────────────────────────────────────── */
 .mat-mdc-snack-bar-container {
-  --mdc-snackbar-container-color: transparent !important;
+  --mat-snackbar-container-color: transparent !important;
 
   .mdc-snackbar__surface {
     background: rgba(10, 22, 40, 0.92) !important;
