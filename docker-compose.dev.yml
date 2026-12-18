@@ -12,8 +12,9 @@ services:
     environment:
       - PYTHONPATH=/app
       - CORE_ENV=development
-      # Dev API key — matches the UI's default (AppConfigService) so the frontend authenticates locally.
-      - CORE_API_KEY=core_dev_key
+      # Without a key, the backend creates one in backend/.env on its first start.
+      # The UI asks for it once. See docs/deployment/docker.md.
+      - CORE_API_KEY=${CORE_API_KEY:-}
       - DATABASE_URL=postgresql://core_user:core_password@postgres:5432/core_db
       - REDIS_URL=redis://redis:6379
       - OLLAMA_BASE_URL=http://ollama:11434

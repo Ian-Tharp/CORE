@@ -199,11 +199,11 @@ export class EngineService {
   }
 
   private sse<T extends StepStreamEvent>(url: string, payload: unknown): Observable<T> {
-    return this._streamEvents<T>(url, { method: 'POST', body: JSON.stringify(payload) });
+    return this.streamEvents<T>(url, { method: 'POST', body: JSON.stringify(payload) });
   }
 
   /** Read a Server-Sent Events response. Unsubscribing aborts the request. */
-  private _streamEvents<T>(url: string, init: RequestInit): Observable<T> {
+  public streamEvents<T>(url: string, init: RequestInit = {}): Observable<T> {
     return new Observable<T>((observer) => {
       const controller = new AbortController();
       const read = async () => {
@@ -298,7 +298,7 @@ export class EngineService {
    */
   streamCoreExecution(runId: string, userInput: string): Observable<COREStreamEvent> {
     const url = `${this.engineApi}/runs/${runId}/stream?user_input=${encodeURIComponent(userInput)}`;
-    return this._streamEvents<COREStreamEvent>(url, { method: 'GET' });
+    return this.streamEvents<COREStreamEvent>(url, { method: 'GET' });
   }
 
   /**
@@ -306,7 +306,7 @@ export class EngineService {
    * Send only the action ids that were shown: anything else is held again.
    */
   approveHeldSteps(runId: string, actionIds: string[]): Observable<COREStreamEvent> {
-    return this._streamEvents<COREStreamEvent>(
+    return this.streamEvents<COREStreamEvent>(
       `${this.engineApi}/runs/${encodeURIComponent(runId)}/approve`,
       { method: 'POST', body: JSON.stringify({ approved_actions: actionIds }) }
     );

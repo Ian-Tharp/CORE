@@ -22,15 +22,19 @@ describe('coreApiKeyInterceptor', () => {
 
   afterEach(() => {
     httpMock.verify();
+    localStorage.clear();
   });
 
   it('should attach the CORE API key to backend requests', () => {
-    // Arrange / Act
+    // Arrange
+    localStorage.setItem('core_api_key', 'my-key');
+
+    // Act
     http.get('http://localhost:8001/knowledgebase/files').subscribe();
 
     // Assert
     const request = httpMock.expectOne('http://localhost:8001/knowledgebase/files');
-    expect(request.request.headers.get('X-API-Key')).toBe('core_dev_key');
+    expect(request.request.headers.get('X-API-Key')).toBe('my-key');
     request.flush([]);
   });
 

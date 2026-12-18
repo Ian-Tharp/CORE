@@ -40,13 +40,11 @@ class Settings(BaseSettings):
     cache_ttl: int = 300  # 5 minutes
     
     # Security settings
-    secret_key: str = "your-secret-key-here"  # Change in production
-    algorithm: str = "HS256"
-    access_token_expire_minutes: int = 30
+    secret_key: str = ""  # Shared service key; without one, requests are refused
     
     # CORS settings
-    cors_origins: List[str] = ["*"]
-    cors_allow_credentials: bool = True
+    cors_origins: List[str] = []  # Callers are services, not browsers
+    cors_allow_credentials: bool = False
     cors_allow_methods: List[str] = ["*"]
     cors_allow_headers: List[str] = ["*"]
     

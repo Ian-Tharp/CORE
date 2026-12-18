@@ -16,6 +16,7 @@ This implementation provides real-time system resource monitoring for the CORE a
 2. **System Monitor Controller** (`backend/app/controllers/system_monitor.py`):
    - `/system/resources` - GET endpoint for current system stats
    - `/system/resources/stream` - Server-Sent Events for real-time streaming
+   - Both need the `X-API-Key` header, so the UI streams with `fetch`, not `EventSource`
    - `/system/processes/top` - GET endpoint for top processes by CPU usage
 
 ### Frontend (Angular)

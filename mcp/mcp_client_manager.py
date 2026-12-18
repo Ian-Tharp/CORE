@@ -16,6 +16,8 @@ import httpx
 from fastmcp import Client
 from pydantic import BaseModel, Field
 
+from auth import auth_headers
+
 class MCPConnectionPool:
     """Manages a pool of connections to MCP servers."""
     
@@ -155,7 +157,8 @@ class MCPClientManager:
         async with httpx.AsyncClient() as client:
             response = await client.get(
                 f"{self.registry_url}/users/servers",
-                params={"user_id": user_id, "enabled_only": True}
+                params={"user_id": user_id, "enabled_only": True},
+                headers=auth_headers()
             )
             
             if response.status_code == 200:
@@ -314,7 +317,10 @@ class MCPClientManager:
         
         # Fetch from registry
         async with httpx.AsyncClient() as client:
-            response = await client.get(f"{self.registry_url}/servers/{server_id}")
+            response = await client.get(
+                f"{self.registry_url}/servers/{server_id}",
+                headers=auth_headers()
+            )
             
             if response.status_code == 200:
                 server_data = response.json()
