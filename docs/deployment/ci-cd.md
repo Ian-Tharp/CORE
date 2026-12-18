@@ -30,7 +30,7 @@ backend root) on `sys.path` and collection fails with `ModuleNotFoundError: app`
 (The Docker image masks this with `PYTHONPATH=/app`; CI sets none.)
 
 ### `frontend` (Frontend · build + test)
-Runs on `ubuntu-latest`, Node 20, npm cache keyed on `ui/core-ui/package-lock.json`.
+Runs on `ubuntu-latest`, Node 24, npm cache keyed on `ui/core-ui/package-lock.json`.
 
 | Step | Command | Notes |
 |------|---------|-------|

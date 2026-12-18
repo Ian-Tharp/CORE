@@ -1,12 +1,28 @@
 console.log('Electron main process started');
 
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, net, protocol } = require('electron');
 const path = require('path');
-const url = require('url');
+const { pathToFileURL } = require('url');
+const { APP_URL, resolveAppFile } = require('./shell-policy');
 
 let win;
 
-const isDev = process.env.NODE_ENV === 'development' || process.env['ELECTRON_IS_DEV'] === '1';
+// The packaged app must never load a page from the dev server.
+const isDev = !app.isPackaged && (process.env.NODE_ENV === 'development' || process.env['ELECTRON_IS_DEV'] === '1');
+
+// The built app is served from app://core/ instead of file://: <base href="/">
+// and Angular's router need a real origin with a root.
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }
+]);
+
+function serveApp() {
+  const root = path.join(__dirname, 'dist', 'core-ui', 'browser');
+  protocol.handle('app', (request) => {
+    const file = resolveAppFile(request.url, root);
+    return file ? net.fetch(pathToFileURL(file).toString()) : new Response(null, { status: 404 });
+  });
+}
 
 function createWindow() {
   console.log('Creating browser window...');
@@ -22,20 +38,9 @@ function createWindow() {
     },
   });
 
-  if (isDev) {
-    console.log('Loading http://localhost:4200');
-    win.loadURL('http://localhost:4200');
-  } else {
-    const indexPath = path.join(__dirname, 'dist/core-ui/browser/index.html');
-    console.log('Loading file:', indexPath);
-    win.loadURL(
-      url.format({
-        pathname: indexPath,
-        protocol: 'file:',
-        slashes: true,
-      })
-    );
-  }
+  const startUrl = isDev ? 'http://localhost:4200/' : APP_URL;
+  console.log('Loading', startUrl);
+  win.loadURL(startUrl);
 
   // The following is optional and will open the DevTools:
   // win.webContents.openDevTools()
@@ -48,13 +53,14 @@ function createWindow() {
     console.error('Window is unresponsive!');
   });
 
-  win.on('crashed', () => {
-    console.error('Window has crashed!');
+  win.webContents.on('render-process-gone', (_event, details) => {
+    console.error('Window has crashed!', details.reason);
   });
 }
 
 app.on('ready', () => {
   console.log('App is ready');
+  serveApp();
   createWindow();
 });
 
@@ -78,4 +84,4 @@ app.on('will-quit', () => {
 
 process.on('uncaughtException', (err) => {
   console.error('Uncaught Exception:', err);
-}); 
+});
