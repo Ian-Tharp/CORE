@@ -258,8 +258,7 @@ class MCPClientManager:
                                 "name": tool.name,
                                 "description": tool.description if hasattr(tool, 'description') else "",
                             }
-                            if hasattr(tool, 'parameters'):
-                                tool_dict["parameters"] = tool.parameters
+                            tool_dict["parameters"] = tool.input_schema
                             tool_dicts.append(tool_dict)
                         
                         tools_by_server[server_details["name"]] = tool_dicts

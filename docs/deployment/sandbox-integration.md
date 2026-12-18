@@ -109,6 +109,10 @@ await state_manager.publish_event(
 )
 ```
 
+> **Sections 4 and 5 don't run at the moment.** `app/core/agent_orchestrator.py` imports
+> `mcp.dynamic_tool_selector`, but in the backend `mcp` is the PyPI package, so the import fails.
+> Nothing in the app uses the orchestrator, and `test_agent_orchestrator.py` is skipped.
+
 ### 4. Dynamic Tool Selector (`mcp/dynamic_tool_selector.py`)
 
 Selects appropriate MCP tools based on task requirements:

@@ -18,7 +18,7 @@ from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, Session, relationship
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 
-from .config import settings, get_database_url
+from config import settings, get_database_url
 
 # Database setup
 SQLALCHEMY_DATABASE_URL = get_database_url()
@@ -180,7 +180,7 @@ async def create_server(
     if db_server:
         raise HTTPException(status_code=400, detail="Server with this name already exists")
     
-    db_server = MCPServer(**server.dict())
+    db_server = MCPServer(**server.model_dump(mode="json"))
     db.add(db_server)
     db.commit()
     db.refresh(db_server)
@@ -227,7 +227,7 @@ async def update_server(
     if not server:
         raise HTTPException(status_code=404, detail="Server not found")
     
-    update_data = server_update.dict(exclude_unset=True)
+    update_data = server_update.model_dump(mode="json", exclude_unset=True)
     for field, value in update_data.items():
         setattr(server, field, value)
     

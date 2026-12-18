@@ -3,6 +3,20 @@
 
 ---
 
+## Session: December 18, 2026 — MCP registry installs and runs again
+
+### `mcp/` has current packages and a CI check
+The registry service and example server in `mcp/` install again, with no known vulnerabilities in their
+packages. CI installs them, starts both and calls a tool. The CORE backend does not use this folder.
+
+**Upgrade notes:**
+- Start the registry from inside `mcp/` with `uvicorn mcp_registry_service:app`. Import its modules by
+  name: `mcp.<module>` no longer exists, because `mcp` is the PyPI package.
+- It connects to PostgreSQL with psycopg 3. Change a `MCP_DATABASE_URL` that names another driver.
+**Status:** ✅ Complete
+
+---
+
 ## Session: December 18, 2026 — Agent updates and memories
 
 ### Editing an agent's tools, traits or capabilities

@@ -51,14 +51,22 @@ FastAPI routes that can be mounted in your main application to provide:
 ### 1. Local Development
 
 ```bash
-# Install dependencies
+# Python 3.11 or newer. Run everything from inside mcp/.
+cd mcp
 pip install -r requirements.txt
 
 # Run the registry service
-uvicorn mcp.mcp_registry_service:app --reload
+uvicorn mcp_registry_service:app --reload
 
 # The service will be available at http://localhost:8000
+
+# Check everything end to end (free localhost ports, temporary database)
+python test_integration.py
 ```
+
+This folder has the same name as the `mcp` package on PyPI, which FastMCP needs. It is therefore not
+a Python package: `import mcp` always means the PyPI one, so put `mcp/` itself on the path and import
+the modules by name (`from mcp_client_manager import MCPClientManager`).
 
 ### 2. Docker Deployment
 
@@ -75,11 +83,8 @@ docker-compose up -d
 
 ### 3. Environment Configuration
 
-Create a `.env` file based on the example:
-```bash
-cp .env.example .env
-# Edit .env with your configuration
-```
+Settings are the fields in `config.py`. Set them in `mcp/.env` or the environment with the prefix
+`MCP_`, for example `MCP_DATABASE_URL`.
 
 ## API Usage
 
@@ -91,7 +96,7 @@ curl -X POST http://localhost:8000/servers \
   -d '{
     "name": "Weather MCP Server",
     "description": "Provides weather information",
-    "url": "http://localhost:8001",
+    "url": "http://localhost:8001/mcp",
     "server_type": "tools",
     "capabilities": {
       "tools": [
@@ -123,11 +128,13 @@ curl -X POST http://localhost:8000/users/servers?user_id=user123 \
 
 ## Integration with Main Application
 
-In your main CORE backend, integrate the MCP functionality:
+The CORE backend does not use this folder; its agents use the servers in
+`backend/app/config/mcp_servers.py`. The routes below have placeholder authentication, so add real
+authentication before you mount them anywhere. With `mcp/` on `sys.path`:
 
 ```python
 from fastapi import FastAPI
-from mcp.mcp_integration_routes import router as mcp_router
+from mcp_integration_routes import router as mcp_router
 
 app = FastAPI()
 
@@ -210,15 +217,9 @@ curl -X POST http://localhost:8000/servers/batch-health-check
 curl -X POST http://localhost:8000/servers/{server_id}/health-check
 ```
 
-### Database Migrations
+### Database Schema
 
-```bash
-# Create migration
-alembic revision --autogenerate -m "Description"
-
-# Apply migrations
-alembic upgrade head
-```
+The service creates missing tables when it starts. There are no migrations.
 
 ## Security Considerations
 
