@@ -7,7 +7,7 @@ Thank you for your interest in contributing to CORE! This document provides guid
 ### Prerequisites
 - Docker & Docker Compose
 - Python 3.12+ with [uv](https://github.com/astral-sh/uv)
-- Node.js 22+ with npm
+- Node.js 24+ with npm
 - Git
 
 ### Quick Start

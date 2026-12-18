@@ -6,7 +6,6 @@ import { AnalyticsPageComponent } from './analytics-page/analytics-page.componen
 import { AgentBuilderComponent } from './agents-page/agent-builder/agent-builder.component';
 import { MyAgentsPageComponent } from './agents-page/my-agents-page/my-agents-page.component';
 import { AgentMarketplaceComponent } from './agents-page/agent-marketplace/agent-marketplace.component';
-import { CommunicationComponent } from './communication/communication.component';
 import { McpRegistryComponent } from './tools/mcp-registry.component';
 import { DiscordBridgeDashboardComponent } from './tools/discord-bridge-dashboard/discord-bridge-dashboard.component';
 import { AttributionBrowserComponent } from './knowledge-attribution/attribution-browser.component';
@@ -23,7 +22,10 @@ export const routes: Routes = [
   },
   {
     path: 'communication',
-    component: CommunicationComponent
+    // Lazy: keeps highlight.js out of the main bundle (production budget).
+    loadComponent: () =>
+      import('./communication/communication.component')
+        .then(m => m.CommunicationComponent)
   },
   {
     path: 'tools/discord-brdige',
