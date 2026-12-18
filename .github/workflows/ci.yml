@@ -81,6 +81,28 @@ jobs:
           ANTHROPIC_API_KEY: sk-ant-fake-for-ci
         run: uv run pytest --tb=short -q
 
+  mcp:
+    name: MCP registry (install + handshake)
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: mcp
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          version: "latest"
+          enable-cache: true
+          cache-dependency-glob: mcp/requirements.txt
+
+      # 3.11 is the version in mcp/Dockerfile. Fails if the requirements don't resolve.
+      - name: Install and check end to end
+        run: uv run --no-project --python 3.11 --with-requirements requirements.txt python test_integration.py
+
   frontend:
     name: Frontend (build + test)
     runs-on: ubuntu-latest
