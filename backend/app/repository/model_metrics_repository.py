@@ -36,8 +36,7 @@ async def ensure_model_metrics_tables() -> None:
     """Create model_metrics table if it doesn't exist."""
     pool = await get_db_pool()
     async with pool.acquire() as conn:
-        await conn.execute(
-            """
+        await conn.execute("""
             CREATE TABLE IF NOT EXISTS model_metrics (
                 id          SERIAL PRIMARY KEY,
                 model_id    TEXT NOT NULL,
@@ -51,8 +50,7 @@ async def ensure_model_metrics_tables() -> None:
                 ON model_metrics (model_id);
             CREATE INDEX IF NOT EXISTS idx_model_metrics_created_at
                 ON model_metrics (created_at DESC);
-            """
-        )
+            """)
 
 
 # ---------------------------------------------------------------------------
@@ -111,13 +109,11 @@ async def get_raw_metrics(model_id: Optional[str] = None) -> List[Dict[str, Any]
                 model_id,
             )
         else:
-            rows = await conn.fetch(
-                """
+            rows = await conn.fetch("""
                 SELECT model_id, latency_ms, ttfb_ms, token_count, success
                 FROM model_metrics
                 ORDER BY created_at DESC
-                """
-            )
+                """)
         return [dict(r) for r in rows]
 
 

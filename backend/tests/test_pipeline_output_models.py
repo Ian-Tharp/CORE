@@ -24,7 +24,6 @@ from app.models.evaluation_output import EvaluationOutput
 from app.models.orchestration_output import OrchestrationOutput
 from app.models.user_input import UserInput
 
-
 # ===========================================================================
 # ReasoningTaskStatus enum
 # ===========================================================================

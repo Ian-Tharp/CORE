@@ -28,8 +28,7 @@ async def ensure_bus_tables() -> None:
     async with pool.acquire() as conn:
         async with conn.transaction():
             # ----- bus_messages -----
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS bus_messages (
                     id SERIAL PRIMARY KEY,
                     message_id VARCHAR(255) UNIQUE NOT NULL,
@@ -44,8 +43,7 @@ async def ensure_bus_tables() -> None:
                     ttl_seconds INTEGER,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
-                """
-            )
+                """)
             await conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_bus_messages_sender ON bus_messages(sender_id)"
             )
@@ -63,8 +61,7 @@ async def ensure_bus_tables() -> None:
             )
 
             # ----- bus_subscriptions -----
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS bus_subscriptions (
                     id SERIAL PRIMARY KEY,
                     subscription_id VARCHAR(255) UNIQUE NOT NULL,
@@ -73,15 +70,13 @@ async def ensure_bus_tables() -> None:
                     topics JSONB DEFAULT '[]',
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
-                """
-            )
+                """)
             await conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_bus_subs_agent ON bus_subscriptions(agent_id)"
             )
 
             # ----- bus_external_agents -----
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS bus_external_agents (
                     id SERIAL PRIMARY KEY,
                     agent_id VARCHAR(255) UNIQUE NOT NULL,
@@ -95,12 +90,10 @@ async def ensure_bus_tables() -> None:
                     webhook_timeout_ms INTEGER DEFAULT 5000,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
-                """
-            )
+                """)
 
             # ----- bus_delivery_receipts -----
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS bus_delivery_receipts (
                     id SERIAL PRIMARY KEY,
                     receipt_id VARCHAR(255) UNIQUE NOT NULL,
@@ -110,8 +103,7 @@ async def ensure_bus_tables() -> None:
                     delivered_at TIMESTAMP,
                     error TEXT
                 )
-                """
-            )
+                """)
             await conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_bus_receipts_message ON bus_delivery_receipts(message_id)"
             )
@@ -120,8 +112,7 @@ async def ensure_bus_tables() -> None:
             )
 
             # ----- bus_offline_queue -----
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS bus_offline_queue (
                     id SERIAL PRIMARY KEY,
                     agent_id VARCHAR(255) NOT NULL,
@@ -129,8 +120,7 @@ async def ensure_bus_tables() -> None:
                     queued_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     UNIQUE (agent_id, message_id)
                 )
-                """
-            )
+                """)
             await conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_bus_queue_agent ON bus_offline_queue(agent_id)"
             )
@@ -465,14 +455,12 @@ async def avg_delivery_latency_ms() -> Optional[float]:
     """Average latency (ms) of delivered messages (created → delivered)."""
     pool = await get_db_pool()
     async with pool.acquire() as conn:
-        val = await conn.fetchval(
-            """
+        val = await conn.fetchval("""
             SELECT AVG(EXTRACT(EPOCH FROM (dr.delivered_at - bm.created_at)) * 1000)
             FROM bus_delivery_receipts dr
             JOIN bus_messages bm ON bm.message_id = dr.message_id
             WHERE dr.status = 'delivered' AND dr.delivered_at IS NOT NULL
-            """
-        )
+            """)
         return float(val) if val is not None else None
 
 

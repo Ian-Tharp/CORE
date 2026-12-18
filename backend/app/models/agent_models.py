@@ -23,7 +23,6 @@ from pydantic import BaseModel, Field, field_validator
 from typing import List, Dict, Any, Optional, Literal
 from datetime import datetime
 
-
 # =============================================================================
 # NESTED MODELS (Building blocks for main models)
 # =============================================================================

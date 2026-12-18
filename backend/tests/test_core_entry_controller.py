@@ -171,7 +171,7 @@ class TestSteps:
         assert data["step"] == "Comprehension"
         assert data["text"] == llm.content
         assert data["routing_decision"] == "orchestration"
-        (system, user) = llm.calls[0]
+        system, user = llm.calls[0]
         assert system[0] == "system" and "Classify" in system[1]
         assert user == ("user", "do X")
         assert llm.factory.builds == [("llama3.2", 0.2)]

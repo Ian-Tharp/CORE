@@ -39,8 +39,7 @@ async def ensure_council_tables() -> None:
 
     async with pool.acquire() as conn:
         # Create sessions table
-        await conn.execute(
-            """
+        await conn.execute("""
             CREATE TABLE IF NOT EXISTS council_sessions (
                 session_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                 topic TEXT NOT NULL,
@@ -55,12 +54,10 @@ async def ensure_council_tables() -> None:
                 created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
                 resolved_at TIMESTAMP WITH TIME ZONE
             )
-        """
-        )
+        """)
 
         # Create perspectives table
-        await conn.execute(
-            """
+        await conn.execute("""
             CREATE TABLE IF NOT EXISTS council_perspectives (
                 perspective_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                 session_id UUID NOT NULL REFERENCES council_sessions(session_id) ON DELETE CASCADE,
@@ -73,12 +70,10 @@ async def ensure_council_tables() -> None:
                 references_perspectives JSONB DEFAULT '[]',
                 created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
             )
-        """
-        )
+        """)
 
         # Create votes table
-        await conn.execute(
-            """
+        await conn.execute("""
             CREATE TABLE IF NOT EXISTS council_votes (
                 vote_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                 session_id UUID NOT NULL REFERENCES council_sessions(session_id) ON DELETE CASCADE,
@@ -91,8 +86,7 @@ async def ensure_council_tables() -> None:
                 amendment TEXT,
                 created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
             )
-        """
-        )
+        """)
 
         # Create indexes
         await conn.execute(

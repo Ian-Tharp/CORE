@@ -14,7 +14,6 @@ import asyncpg
 
 from app.dependencies import get_db_pool
 
-
 # =============================================================================
 # CHANNELS
 # =============================================================================
@@ -474,8 +473,7 @@ async def get_all_presence() -> List[Dict[str, Any]]:
     """Get presence for all instances."""
     pool = await get_db_pool()
     async with pool.acquire() as conn:
-        rows = await conn.fetch(
-            """
+        rows = await conn.fetch("""
             SELECT
                 instance_id,
                 instance_name,
@@ -487,8 +485,7 @@ async def get_all_presence() -> List[Dict[str, Any]]:
                 metadata
             FROM instance_presence
             ORDER BY status, instance_name
-            """
-        )
+            """)
         # Convert all datetime fields to ISO format strings
         result = []
         for row in rows:

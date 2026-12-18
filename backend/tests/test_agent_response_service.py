@@ -15,7 +15,6 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-
 # ===========================================================================
 # Helpers — create service with mocked factory to avoid DB initialization
 # ===========================================================================

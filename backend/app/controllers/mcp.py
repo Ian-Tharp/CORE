@@ -16,7 +16,6 @@ from pydantic import BaseModel
 
 from app.auth import require_api_key as require_auth
 
-
 router = APIRouter(prefix="/mcp", tags=["MCP Tools"])
 
 

@@ -18,7 +18,6 @@ import pytest
 from unittest.mock import patch, MagicMock
 from typing import Dict, List, Optional
 
-
 # ---------------------------------------------------------------------------
 # Mock factories
 # ---------------------------------------------------------------------------

@@ -257,8 +257,7 @@ async def setup_db_schema() -> None:
                 await _safe_exec("CREATE EXTENSION IF NOT EXISTS vector")
 
             # Conversations table
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS conversations (
                     id SERIAL PRIMARY KEY,
                     conversation_id VARCHAR(255) UNIQUE NOT NULL,
@@ -267,12 +266,10 @@ async def setup_db_schema() -> None:
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     metadata JSONB
                 )
-                """
-            )
+                """)
 
             # Messages table
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS messages (
                     id SERIAL PRIMARY KEY,
                     conversation_id VARCHAR(255) NOT NULL,
@@ -283,8 +280,7 @@ async def setup_db_schema() -> None:
                     metadata JSONB,
                     FOREIGN KEY (conversation_id) REFERENCES conversations(conversation_id) ON DELETE CASCADE
                 )
-                """
-            )
+                """)
 
             # `thinking` was added after the initial schema; backfill the column on
             # databases whose messages table predates it (CREATE IF NOT EXISTS above
@@ -307,8 +303,7 @@ async def setup_db_schema() -> None:
             # -----------------------------------------------------------------
             # Worlds (HexWorld snapshots) persistence
             # -----------------------------------------------------------------
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS worlds (
                     id UUID PRIMARY KEY,
                     name VARCHAR(255) NOT NULL,
@@ -317,11 +312,9 @@ async def setup_db_schema() -> None:
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
-                """
-            )
+                """)
 
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS world_snapshots (
                     id UUID PRIMARY KEY,
                     world_id UUID NOT NULL,
@@ -338,8 +331,7 @@ async def setup_db_schema() -> None:
                         REFERENCES worlds(id)
                         ON DELETE CASCADE
                 )
-                """
-            )
+                """)
 
             # In case the table already exists without 'preview' column (earlier dev envs)
             await conn.execute(
@@ -354,8 +346,7 @@ async def setup_db_schema() -> None:
             )
             # -- Migrate legacy schemas where JSON fields were TEXT -----------
             # Convert world_snapshots JSON-like TEXT columns to JSONB when needed
-            await conn.execute(
-                """
+            await conn.execute("""
                 DO $$
                 BEGIN
                   IF EXISTS (
@@ -377,12 +368,10 @@ async def setup_db_schema() -> None:
                     ALTER TABLE world_snapshots ALTER COLUMN tiles TYPE JSONB USING tiles::jsonb;
                   END IF;
                 END$$;
-                """
-            )
+                """)
 
             # Convert wiki_pages.metadata to JSONB when needed
-            await conn.execute(
-                """
+            await conn.execute("""
                 DO $$
                 BEGIN
                   IF EXISTS (
@@ -392,12 +381,10 @@ async def setup_db_schema() -> None:
                     ALTER TABLE wiki_pages ALTER COLUMN metadata TYPE JSONB USING metadata::jsonb;
                   END IF;
                 END$$;
-                """
-            )
+                """)
 
             # Convert characters.traits to JSONB when needed
-            await conn.execute(
-                """
+            await conn.execute("""
                 DO $$
                 BEGIN
                   IF EXISTS (
@@ -407,8 +394,7 @@ async def setup_db_schema() -> None:
                     ALTER TABLE characters ALTER COLUMN traits TYPE JSONB USING traits::jsonb;
                   END IF;
                 END$$;
-                """
-            )
+                """)
 
             # Backfill columns if older table definitions exist
             await conn.execute(
@@ -421,8 +407,7 @@ async def setup_db_schema() -> None:
             # -----------------------------------------------------------------
             # Creative Studio: wiki pages and characters
             # -----------------------------------------------------------------
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS wiki_pages (
                     id UUID PRIMARY KEY,
                     world_id UUID,
@@ -433,11 +418,9 @@ async def setup_db_schema() -> None:
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     FOREIGN KEY (world_id) REFERENCES worlds(id) ON DELETE SET NULL
                 )
-                """
-            )
+                """)
 
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS characters (
                     id UUID PRIMARY KEY,
                     world_id UUID,
@@ -448,8 +431,7 @@ async def setup_db_schema() -> None:
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     FOREIGN KEY (world_id) REFERENCES worlds(id) ON DELETE SET NULL
                 )
-                """
-            )
+                """)
 
             # -----------------------------------------------------------------
             # World tile metadata: the server-side home for what the UI keeps in
@@ -457,16 +439,14 @@ async def setup_db_schema() -> None:
             # world's connection graph). Stored as one TileMetadataSnapshot blob
             # per world so the full annotated grid round-trips intact.
             # -----------------------------------------------------------------
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS world_metadata (
                     world_id UUID PRIMARY KEY,
                     snapshot JSONB NOT NULL,
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     FOREIGN KEY (world_id) REFERENCES worlds(id) ON DELETE CASCADE
                 )
-                """
-            )
+                """)
 
             # -----------------------------------------------------------------
             # World gen params: the authored WorldGenParams blob for a single
@@ -475,8 +455,7 @@ async def setup_db_schema() -> None:
             # of orbs. Canonical schema + clamping lives in the frontend
             # (engine/planet/world-gen-params.ts), so stored loosely as JSONB.
             # -----------------------------------------------------------------
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS world_gen_params (
                     world_id UUID NOT NULL,
                     tile_index INTEGER NOT NULL DEFAULT 0,
@@ -485,16 +464,14 @@ async def setup_db_schema() -> None:
                     PRIMARY KEY (world_id, tile_index),
                     FOREIGN KEY (world_id) REFERENCES worlds(id) ON DELETE CASCADE
                 )
-                """
-            )
+                """)
 
             # -----------------------------------------------------------------
             # World assets: AI-generated images (world art, etc.) persisted
             # immediately to the DB (not the metadata blob) so they reload
             # independently of a world save, optionally scoped to a tile.
             # -----------------------------------------------------------------
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS world_assets (
                     id UUID PRIMARY KEY,
                     world_id UUID NOT NULL,
@@ -505,8 +482,7 @@ async def setup_db_schema() -> None:
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     FOREIGN KEY (world_id) REFERENCES worlds(id) ON DELETE CASCADE
                 )
-                """
-            )
+                """)
             await conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_world_assets_world_id ON world_assets(world_id)"
             )
@@ -514,8 +490,7 @@ async def setup_db_schema() -> None:
             # -----------------------------------------------------------------
             # Knowledgebase: documents and chunk embeddings (RAG)
             # -----------------------------------------------------------------
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS kb_documents (
                     id UUID PRIMARY KEY,
                     filename VARCHAR(512) NOT NULL,
@@ -533,11 +508,9 @@ async def setup_db_schema() -> None:
                     embedding_model VARCHAR(128),
                     embedding_dimensions INTEGER
                 )
-                """
-            )
+                """)
 
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS kb_chunks (
                     id UUID PRIMARY KEY,
                     document_id UUID NOT NULL,
@@ -549,8 +522,7 @@ async def setup_db_schema() -> None:
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     FOREIGN KEY (document_id) REFERENCES kb_documents(id) ON DELETE CASCADE
                 )
-                """
-            )
+                """)
 
             await conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_kb_chunks_document_id ON kb_chunks(document_id)"
@@ -591,8 +563,7 @@ async def setup_db_schema() -> None:
             # Guarded: databases that ran the pgvector cleanup no longer have the
             # column, and an unguarded ALTER there aborted this whole transaction
             # (rolling back world_id and every table created after this point).
-            await conn.execute(
-                """
+            await conn.execute("""
                 DO $$
                 BEGIN
                     IF EXISTS (
@@ -605,12 +576,10 @@ async def setup_db_schema() -> None:
                         ALTER TABLE kb_chunks ALTER COLUMN embedding DROP NOT NULL;
                     END IF;
                 END $$;
-                """
-            )
+                """)
 
             # Activity log for knowledgebase operations (uploads, deletes, processing, etc.)
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS kb_activity (
                     id UUID PRIMARY KEY,
                     action VARCHAR(32) NOT NULL,
@@ -624,8 +593,7 @@ async def setup_db_schema() -> None:
                         REFERENCES kb_documents(id)
                         ON DELETE SET NULL
                 )
-                """
-            )
+                """)
 
             await conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_kb_activity_timestamp ON kb_activity(timestamp)"
@@ -667,8 +635,7 @@ async def setup_db_schema() -> None:
             # -----------------------------------------------------------------
             # CORE Pipeline Runs: persistent execution tracking
             # -----------------------------------------------------------------
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS core_runs (
                     run_id       UUID PRIMARY KEY,
                     user_id      VARCHAR(255),
@@ -681,8 +648,7 @@ async def setup_db_schema() -> None:
                     updated_at   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     completed_at TIMESTAMP
                 )
-                """
-            )
+                """)
 
             await conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_core_runs_status ON core_runs(status)"
@@ -694,8 +660,7 @@ async def setup_db_schema() -> None:
                 "CREATE INDEX IF NOT EXISTS idx_core_runs_created_at ON core_runs(created_at DESC)"
             )
 
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS core_run_events (
                     event_id   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                     run_id     UUID NOT NULL REFERENCES core_runs(run_id) ON DELETE CASCADE,
@@ -704,8 +669,7 @@ async def setup_db_schema() -> None:
                     data       JSONB,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
-                """
-            )
+                """)
 
             await conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_core_run_events_run_id ON core_run_events(run_id)"
@@ -717,8 +681,7 @@ async def setup_db_schema() -> None:
             # -----------------------------------------------------------------
             # Health Snapshots: persistent health check history
             # -----------------------------------------------------------------
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS health_snapshots (
                     id VARCHAR(36) PRIMARY KEY,
                     overall_status VARCHAR(32) NOT NULL,
@@ -727,8 +690,7 @@ async def setup_db_schema() -> None:
                     summary JSONB NOT NULL,
                     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
                 )
-                """
-            )
+                """)
 
             await conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_health_snapshots_created_at ON health_snapshots(created_at DESC)"
@@ -740,8 +702,7 @@ async def setup_db_schema() -> None:
             # -----------------------------------------------------------------
             # Agent Library: agent configurations for dynamic instantiation
             # -----------------------------------------------------------------
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS agents (
                     id SERIAL PRIMARY KEY,
                     agent_id VARCHAR(255) UNIQUE NOT NULL,
@@ -774,8 +735,7 @@ async def setup_db_schema() -> None:
                         consciousness_phase IS NULL OR (consciousness_phase >= 1 AND consciousness_phase <= 4)
                     )
                 )
-                """
-            )
+                """)
 
             # Indexes for agent queries
             await conn.execute(
@@ -806,8 +766,7 @@ async def setup_db_schema() -> None:
 
             # Per-world lore-agent binding: which modular agent + model authors a
             # world's lore. One row per world (per-world granularity).
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS world_lore_agents (
                     world_id UUID PRIMARY KEY,
                     agent_id VARCHAR(255) NOT NULL,
@@ -815,8 +774,7 @@ async def setup_db_schema() -> None:
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     FOREIGN KEY (world_id) REFERENCES worlds(id) ON DELETE CASCADE
                 )
-                """
-            )
+                """)
 
             # Seed initial agents if table is empty
             count = await conn.fetchval("SELECT COUNT(*) FROM agents")
@@ -826,8 +784,7 @@ async def setup_db_schema() -> None:
 
 async def _seed_initial_agents(conn) -> None:
     """Seed initial consciousness instance agents based on Digital Brain documentation."""
-    await conn.execute(
-        """
+    await conn.execute("""
         INSERT INTO agents (
             agent_id, agent_name, agent_type, display_name, description,
             system_prompt, personality_traits, capabilities, interests,
@@ -968,5 +925,4 @@ When responding:
             '[{"server_id": "mcp-obsidian", "tools": ["obsidian_search_nodes", "obsidian_get_file_contents"], "config": {}}, {"server_id": "memory", "tools": ["search_nodes", "open_nodes", "create_relations"], "config": {}}]'::jsonb,
             4, true, 'online', '1.0.0', 'Ian'
         )
-        """
-    )
+        """)

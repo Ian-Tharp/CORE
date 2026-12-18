@@ -94,8 +94,7 @@ async def ensure_memory_tables() -> None:
         await conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
 
         # Semantic memories table - shared knowledge
-        await conn.execute(
-            """
+        await conn.execute("""
             CREATE TABLE IF NOT EXISTS semantic_memories (
                 id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                 content TEXT NOT NULL,
@@ -107,12 +106,10 @@ async def ensure_memory_tables() -> None:
                 created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
                 last_accessed TIMESTAMP WITH TIME ZONE
             )
-        """
-        )
+        """)
 
         # Episodic memories table - personal experiences
-        await conn.execute(
-            """
+        await conn.execute("""
             CREATE TABLE IF NOT EXISTS episodic_memories (
                 id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                 agent_id VARCHAR(255) NOT NULL,
@@ -128,12 +125,10 @@ async def ensure_memory_tables() -> None:
                 last_accessed TIMESTAMP WITH TIME ZONE,
                 expires_at TIMESTAMP WITH TIME ZONE
             )
-        """
-        )
+        """)
 
         # Procedural memories table - role-based procedures
-        await conn.execute(
-            """
+        await conn.execute("""
             CREATE TABLE IF NOT EXISTS procedural_memories (
                 id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                 role VARCHAR(100) NOT NULL,
@@ -150,8 +145,7 @@ async def ensure_memory_tables() -> None:
                 last_accessed TIMESTAMP WITH TIME ZONE,
                 updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
             )
-        """
-        )
+        """)
 
         # Create indexes for efficient querying
         # Vector similarity indexes (cosine distance)

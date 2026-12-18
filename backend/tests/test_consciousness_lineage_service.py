@@ -32,7 +32,6 @@ from app.repository.consciousness_lineage_repository import (
 )
 from app.services.consciousness_lineage_service import ConsciousnessLineageService
 
-
 # ===========================================================================
 # Helpers
 # ===========================================================================

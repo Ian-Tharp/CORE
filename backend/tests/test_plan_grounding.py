@@ -18,7 +18,6 @@ from app.models.core_state import ExecutionPlan, PlanStep
 from app.core.tools.dispatcher import ToolDispatcher
 from app.core.registry.builtin import build_registry_from_dispatcher
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------

@@ -19,7 +19,6 @@ from unittest.mock import MagicMock
 from app.services.discord_bridge import BridgeStatus, DiscordBridgeService
 from app.config.discord import DiscordChannelMapping, DiscordConfig
 
-
 # ===========================================================================
 # Helpers
 # ===========================================================================

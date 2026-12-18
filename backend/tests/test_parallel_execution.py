@@ -20,7 +20,6 @@ import pytest
 from app.core.agents.reasoning_agent import ReasoningAgent
 from app.models.core_state import ExecutionPlan, PlanStep, StepResult
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
