@@ -15,14 +15,12 @@ MIGRATIONS_DIR = Path(__file__).parent / "sql"
 async def ensure_migrations_table(pool):
     """Create the migrations tracking table if it doesn't exist."""
     async with pool.acquire() as conn:
-        await conn.execute(
-            """
+        await conn.execute("""
             CREATE TABLE IF NOT EXISTS schema_migrations (
                 version VARCHAR(255) PRIMARY KEY,
                 applied_at TIMESTAMP DEFAULT NOW()
             )
-        """
-        )
+        """)
 
 
 async def get_applied_migrations(pool):

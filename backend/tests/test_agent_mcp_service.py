@@ -23,7 +23,6 @@ from app.config.mcp_servers import configured_servers
 from app.models.agent_models import MCPServerConfig
 from app.services.agent_mcp_service import AgentMCPService, get_agent_mcp_service
 
-
 # ===========================================================================
 # Helpers
 # ===========================================================================

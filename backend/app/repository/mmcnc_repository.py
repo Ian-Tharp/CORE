@@ -40,8 +40,7 @@ async def ensure_mmcnc_tables() -> None:
 
     async with pool.acquire() as conn:
         # -- Macrocosms -------------------------------------------------------
-        await conn.execute(
-            """
+        await conn.execute("""
             CREATE TABLE IF NOT EXISTS macrocosms (
                 id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                 name VARCHAR(255) NOT NULL,
@@ -50,12 +49,10 @@ async def ensure_mmcnc_tables() -> None:
                 communication_topology VARCHAR(50) NOT NULL DEFAULT 'mesh',
                 created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
             )
-        """
-        )
+        """)
 
         # -- Microcosms -------------------------------------------------------
-        await conn.execute(
-            """
+        await conn.execute("""
             CREATE TABLE IF NOT EXISTS microcosms (
                 id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                 agent_id VARCHAR(255) NOT NULL,
@@ -66,12 +63,10 @@ async def ensure_mmcnc_tables() -> None:
                 tool_permissions JSONB DEFAULT '[]',
                 state VARCHAR(50) NOT NULL DEFAULT 'active'
             )
-        """
-        )
+        """)
 
         # -- Clusters ---------------------------------------------------------
-        await conn.execute(
-            """
+        await conn.execute("""
             CREATE TABLE IF NOT EXISTS clusters (
                 id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                 name VARCHAR(255) NOT NULL,
@@ -84,12 +79,10 @@ async def ensure_mmcnc_tables() -> None:
                 created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
                 completed_at TIMESTAMP WITH TIME ZONE
             )
-        """
-        )
+        """)
 
         # -- Creative Nodes ---------------------------------------------------
-        await conn.execute(
-            """
+        await conn.execute("""
             CREATE TABLE IF NOT EXISTS creative_nodes (
                 id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                 content TEXT NOT NULL,
@@ -99,8 +92,7 @@ async def ensure_mmcnc_tables() -> None:
                 metadata JSONB DEFAULT '{}',
                 created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
             )
-        """
-        )
+        """)
 
         # -- Indexes ----------------------------------------------------------
         await conn.execute(

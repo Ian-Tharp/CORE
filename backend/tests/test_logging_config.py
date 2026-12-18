@@ -18,7 +18,6 @@ from unittest.mock import patch
 
 from app.core.logging_config import JSONFormatter, setup_logging
 
-
 # ===========================================================================
 # Helpers
 # ===========================================================================

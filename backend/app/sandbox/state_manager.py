@@ -141,8 +141,7 @@ class StateManager:
         db_path = self.data_dir / "state.db"
 
         async with aiosqlite.connect(db_path) as db:
-            await db.execute(
-                """
+            await db.execute("""
                 CREATE TABLE IF NOT EXISTS agent_states (
                     id TEXT PRIMARY KEY,
                     agent_id TEXT NOT NULL,
@@ -154,25 +153,19 @@ class StateManager:
                     updated_at TEXT NOT NULL,
                     expires_at TEXT
                 )
-            """
-            )
+            """)
 
-            await db.execute(
-                """
+            await db.execute("""
                 CREATE INDEX IF NOT EXISTS idx_agent_states_agent_id 
                 ON agent_states(agent_id)
-            """
-            )
+            """)
 
-            await db.execute(
-                """
+            await db.execute("""
                 CREATE INDEX IF NOT EXISTS idx_agent_states_task_id 
                 ON agent_states(task_id)
-            """
-            )
+            """)
 
-            await db.execute(
-                """
+            await db.execute("""
                 CREATE TABLE IF NOT EXISTS artifacts (
                     id TEXT PRIMARY KEY,
                     task_id TEXT NOT NULL,
@@ -184,8 +177,7 @@ class StateManager:
                     metadata TEXT,
                     created_at TEXT NOT NULL
                 )
-            """
-            )
+            """)
 
             await db.commit()
 

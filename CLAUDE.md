@@ -108,6 +108,8 @@ All docs live in `docs/` — see [`docs/README.md`](docs/README.md) for the full
 - **Chat providers:** `openai` / `anthropic` / local. LM Studio is the default local provider (`CORE_LOCAL_PROVIDER=lmstudio`). Anthropic streaming lives in `chat_service._stream_from_anthropic`; see `docs/deployment/chat-providers.md`.
 - Procedural-planet visual demo lives at the `/planet-lab` route (`ui/core-ui/src/app/landing-page/planet-lab/`).
 - Backend uses FastAPI lifespan events for initialization/shutdown
+- **LangChain upgrades** change behavior without import errors. `tests/test_agent_run_contract.py` and `tests/test_mcp_write_guard.py` pin what agents rely on. Read replies with `message.text`, not `.content` (it can be a list of blocks), and give every `create_agent` a `ModelCallLimitMiddleware` (it has no useful limit itself).
+- Declare in `backend/pyproject.toml` the packages that `app/` imports or the Dockerfile runs, unless a declared package is built on them (FastAPI on pydantic). uvicorn and python-multipart once came in only through an unused package.
 - CORS allows `http://localhost:4200` in development
 - Docker services are in `docker-compose.yml`; `ollama` and `n8n` are opt-in via compose profiles (`--profile ollama` / `--profile n8n`)
 - Agent containerization architecture in `docs/deployment/agent-containerization.md`

@@ -22,7 +22,6 @@ import pytest
 from app.config.discord import DiscordChannelMapping, DiscordConfig
 from app.services.discord_bridge import BridgeStatus, DiscordBridgeService
 
-
 # ===========================================================================
 # Helpers
 # ===========================================================================
