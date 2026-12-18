@@ -1,0 +1,6 @@
+# Settings and keys are passed at runtime, never copied into the image
+.env
+.env.*
+__pycache__/
+.venv/
+venv/
