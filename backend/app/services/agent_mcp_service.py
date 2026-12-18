@@ -16,7 +16,7 @@ For junior developers:
   - MCP servers can run as subprocesses (stdio) or HTTP services
   - MultiServerMCPClient handles the connection details
   - We just configure server params and get tools back
-  - Tools are LangChain-compatible and ready for create_react_agent
+  - Tools are LangChain-compatible and ready for create_agent
 
 Performance considerations:
   - Tool conversion cached for 5 minutes
@@ -68,9 +68,9 @@ class AgentMCPService:
 
         tools = await service.get_tools_for_agent(agent_mcp_configs)
 
-        # Use with create_react_agent
-        from langgraph.prebuilt import create_react_agent
-        agent = create_react_agent(llm, tools)
+        # Use with create_agent
+        from langchain.agents import create_agent
+        agent = create_agent(llm, tools)
     """
 
     def __init__(self):

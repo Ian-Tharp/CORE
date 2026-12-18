@@ -40,7 +40,6 @@ def get_claude_4_sonnet():
     return ChatAnthropic(
         model="claude-sonnet-4-20250514",
         verbose=True,
-        temperature=1.0,
         max_retries=3,
         streaming=True,
     )
