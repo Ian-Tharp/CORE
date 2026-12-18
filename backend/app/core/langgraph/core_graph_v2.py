@@ -66,8 +66,7 @@ class COREGraph:
         from app.core.tools.dispatcher import ToolDispatcher
         from app.core.registry.builtin import build_registry_from_dispatcher
 
-        _workspace = os.getenv("CORE_WORKSPACE_DIR", os.getcwd())
-        _dispatcher = ToolDispatcher(workspace_dir=_workspace)
+        _dispatcher = ToolDispatcher()
         self.registry = build_registry_from_dispatcher(_dispatcher)
         # The classifier's tool list comes from the same registry the gate
         # checks, so it can't advertise actions CORE doesn't have.

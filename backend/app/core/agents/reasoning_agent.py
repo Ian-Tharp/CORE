@@ -43,10 +43,8 @@ class ReasoningAgent:
 
     def __init__(self, model: str = "gpt-oss:20b"):
         self.model = model
-        workspace = os.getenv("CORE_WORKSPACE_DIR", os.getcwd())
         api_key = os.getenv("CORE_API_KEY", "")
         self.tool_dispatcher = ToolDispatcher(
-            workspace_dir=workspace,
             core_base_url=_CORE_BASE_URL,
             core_api_key=api_key,
         )

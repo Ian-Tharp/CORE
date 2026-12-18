@@ -443,6 +443,18 @@ class DatabaseTool:
 # ---------------------------------------------------------------------------
 
 
+def default_workspace_dir() -> str:
+    """
+    Directory the file and git tools work in: CORE_WORKSPACE_DIR, or data/workspace.
+
+    Never default to the process's own directory: that is CORE's source and
+    .env, which plan steps must not be able to read or overwrite.
+    """
+    path = Path(os.getenv("CORE_WORKSPACE_DIR") or Path("data", "workspace")).resolve()
+    path.mkdir(parents=True, exist_ok=True)
+    return str(path)
+
+
 class ToolDispatcher:
     """
     Dispatches CORE plan-step tool calls to the appropriate handler.
@@ -461,7 +473,7 @@ class ToolDispatcher:
         core_base_url: str = "http://localhost:8001",
         core_api_key: Optional[str] = None,
     ):
-        self.workspace_dir = workspace_dir or os.getcwd()
+        self.workspace_dir = workspace_dir or default_workspace_dir()
         self._handlers: Dict[str, Any] = {
             "file_operations": FileOperationsTool(workspace_dir=self.workspace_dir),
             "git": GitTool(workspace_dir=self.workspace_dir),

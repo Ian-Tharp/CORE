@@ -367,10 +367,19 @@ class TestToolDispatcherBehavior:
         assert d.get_artifacts("file_operations", out) == ["o.txt"]
         assert (tmp_path / "o.txt").read_text() == "z"
 
-    def test_default_workspace_is_cwd(self, tmp_path, monkeypatch):
+    def test_default_workspace_is_not_the_source_directory(self, tmp_path, monkeypatch):
+        monkeypatch.delenv("CORE_WORKSPACE_DIR", raising=False)
         monkeypatch.chdir(tmp_path)
+        (tmp_path / ".env").write_text("CORE_API_KEY=x")
         d = ToolDispatcher()
-        assert d.workspace_dir == str(tmp_path)
+        assert d.workspace_dir == str(tmp_path / "data" / "workspace")
+        out = d.dispatch("file_operations", {"action": "read", "path": "../../.env"})
+        assert out["status"] == "error"
+
+    def test_workspace_env_var_is_used_and_created(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("CORE_WORKSPACE_DIR", str(tmp_path / "ws"))
+        assert ToolDispatcher().workspace_dir == str(tmp_path / "ws")
+        assert (tmp_path / "ws").is_dir()
 
     def test_dispatcher_wires_database_config(self):
         d = ToolDispatcher(
