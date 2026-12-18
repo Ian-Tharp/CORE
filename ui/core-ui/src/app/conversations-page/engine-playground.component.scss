@@ -141,6 +141,20 @@
   }
 }
 
+// ── Approval outcome (live region; the card itself is app-approval-card) ─────
+.approval-status {
+  margin: var(--spacing-sm) 0 0;
+  color: var(--core-text-primary);
+
+  &:empty {
+    margin: 0;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--core-energy);
+    outline-offset: 2px;
+  }
+}
+
 // ── Execution event stream (terminal-style telemetry) ────────────────────────
 .core-events {
   margin-top: var(--spacing-md);
@@ -203,6 +217,9 @@
     &.complete {
       border-left-color: var(--core-success);
       background: color-mix(in srgb, var(--core-success) 8%, transparent);
+    }
+    &.confirmation_required {
+      border-left-color: var(--core-amber);
     }
     &.error {
       border-left-color: var(--core-danger);

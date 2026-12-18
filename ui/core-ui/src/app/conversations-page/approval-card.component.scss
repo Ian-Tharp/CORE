@@ -1,0 +1,99 @@
+// Approval card: a glass HUD panel with the amber accent the theme uses for
+// "needs attention". Tokens only (src/solarpunk-theme.scss).
+.approval-card {
+  margin-top: var(--spacing-md);
+  padding: var(--spacing-md);
+  background: color-mix(in srgb, var(--core-amber) 7%, var(--core-bg-surface));
+  border: 1px solid color-mix(in srgb, var(--core-amber) 45%, transparent);
+  border-left: 3px solid var(--core-amber);
+  border-radius: var(--radius-sm);
+  color: var(--core-text-primary);
+
+  h4 {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    margin: 0 0 var(--spacing-sm);
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+    color: var(--core-amber);
+  }
+
+  p {
+    margin: 0 0 var(--spacing-sm);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  ol {
+    margin: 0 0 var(--spacing-md);
+    padding-left: var(--spacing-lg);
+  }
+
+  li {
+    margin-bottom: var(--spacing-md);
+  }
+
+  .what {
+    font-size: var(--font-size-base);
+  }
+
+  .claim {
+    color: var(--core-text-secondary);
+  }
+
+  code,
+  pre {
+    font-family: var(--font-mono);
+    font-size: var(--font-size-sm);
+  }
+
+  .target {
+    color: var(--core-text-accent);
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--spacing-xs) var(--spacing-md);
+    margin: 0;
+  }
+
+  dt {
+    font-family: var(--font-mono);
+    font-size: var(--font-size-sm);
+    color: var(--core-text-secondary);
+  }
+
+  dd {
+    margin: 0;
+
+    small {
+      color: var(--core-amber);
+    }
+  }
+
+  pre {
+    margin: 0;
+    max-height: 16rem;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
+
+.approval-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-md);
+
+  button {
+    min-height: 44px;
+  }
+}
+
+button:focus-visible,
+pre:focus-visible {
+  outline: 2px solid var(--core-energy);
+  outline-offset: 2px;
+}

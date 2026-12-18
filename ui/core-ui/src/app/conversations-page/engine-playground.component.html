@@ -69,6 +69,16 @@
         }
       </div>
 
+      <!-- Always present, so screen readers announce changes to it -->
+      <p #approvalStatusEl class="approval-status" role="status" tabindex="-1">{{ approvalStatus }}</p>
+      @if (pendingApproval && !coreRunning) {
+        <app-approval-card
+          [request]="pendingApproval"
+          (approve)="approveHeld($event)"
+          (decline)="declineHeld()"
+        ></app-approval-card>
+      }
+
       <!-- Event Stream Display -->
       @if (coreEvents.length > 0) {
         <div class="core-events">

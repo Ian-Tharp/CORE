@@ -108,7 +108,33 @@ export interface RunResponse {
   message: string;
 }
 
+/** A step the engine held instead of running. `effect` comes from CORE; the
+ *  other text (name, description, params, target) was written by the model. */
+export interface HeldStep {
+  step_id: string;
+  step_name: string;
+  description: string;
+  tool?: string;
+  capability_id: string;
+  side_effect: string;
+  reason: 'write' | 'requires_hitl';
+  target: string;
+  effect: string;
+  params: Record<string, unknown>;
+  /** Digest of the exact tool and params; approving it approves only this. */
+  action_id: string;
+}
+
+export interface ConfirmationRequiredEvent {
+  event: 'confirmation_required';
+  run_id: string;
+  steps: HeldStep[];
+  waiting_steps: string[];
+  timestamp: string;
+}
+
 export type COREStreamEvent =
+  | ConfirmationRequiredEvent
   | { event: 'start'; run_id: string; timestamp: string }
   | { event: 'node_start'; node: string; timestamp: string }
   | { event: 'node_complete'; node: string; timestamp: string }
@@ -173,40 +199,50 @@ export class EngineService {
   }
 
   private sse<T extends StepStreamEvent>(url: string, payload: unknown): Observable<T> {
+    return this._streamEvents<T>(url, { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  /** Read a Server-Sent Events response. Unsubscribing aborts the request. */
+  private _streamEvents<T>(url: string, init: RequestInit): Observable<T> {
     return new Observable<T>((observer) => {
-      fetch(url, {
-        method: 'POST',
+      const controller = new AbortController();
+      const read = async () => {
         // Raw fetch (SSE) bypasses the HttpClient API-key interceptor — attach manually.
-        headers: {
-          'Content-Type': 'application/json',
-          'X-API-Key': this.cfg.apiKey
-        },
-        body: JSON.stringify(payload)
-      })
-        .then((response) => {
-          if (!response.ok || !response.body) {
-            observer.error(`HTTP ${response.status}: ${response.statusText}`);
-            return;
+        const headers = { 'Content-Type': 'application/json', 'X-API-Key': this.cfg.apiKey };
+        const response = await fetch(url, { ...init, headers, signal: controller.signal });
+        if (!response.ok || !response.body) {
+          const body = await response.json().catch(() => null);
+          const detail = typeof body?.detail === 'string' ? body.detail : response.statusText;
+          throw new Error(`HTTP ${response.status}: ${detail}`);
+        }
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        // An event can arrive in several reads: keep the unfinished tail.
+        let buffer = '';
+        for (;;) {
+          const { value, done } = await reader.read();
+          buffer += done ? '\n\n' : decoder.decode(value, { stream: true });
+          const parts = buffer.split('\n\n');
+          buffer = parts.pop() ?? '';
+          for (const part of parts) {
+            const trimmed = part.trim();
+            if (!trimmed.startsWith('data:')) {continue;}
+            const jsonStr = trimmed.replace(/^data:\s*/, '');
+            if (!jsonStr || jsonStr === '[DONE]') {continue;}
+            let event: T;
+            try {
+              event = JSON.parse(jsonStr) as T;
+            } catch (e) {
+              console.warn('Failed to parse SSE event:', jsonStr, e);
+              continue;
+            }
+            observer.next(event);
           }
-          const reader = response.body.getReader();
-          const decoder = new TextDecoder();
-          const readChunk = () => {
-            reader.read().then(({ value, done }) => {
-              if (done) { observer.complete(); return; }
-              const text = decoder.decode(value, { stream: true });
-              for (const part of text.split('\n\n')) {
-                const trimmed = part.trim();
-                if (!trimmed.startsWith('data:')) {continue;}
-                const jsonStr = trimmed.replace(/^data:\s*/, '');
-                if (!jsonStr || jsonStr === '[DONE]') {continue;}
-                observer.next(JSON.parse(jsonStr));
-              }
-              readChunk();
-            });
-          };
-          readChunk();
-        })
-        .catch((err) => observer.error(err));
+          if (done) { observer.complete(); return; }
+        }
+      };
+      read().catch((err) => observer.error(err));
+      return () => controller.abort();
     });
   }
 
@@ -261,43 +297,19 @@ export class EngineService {
    * This provides visibility into each node as it executes.
    */
   streamCoreExecution(runId: string, userInput: string): Observable<COREStreamEvent> {
-    return new Observable<COREStreamEvent>((observer) => {
-      const url = `${this.engineApi}/runs/${runId}/stream?user_input=${encodeURIComponent(userInput)}`;
-      // Raw fetch (SSE) bypasses the HttpClient API-key interceptor — attach manually.
-      fetch(url, { method: 'GET', headers: { 'X-API-Key': this.cfg.apiKey } })
-        .then((response) => {
-          if (!response.ok || !response.body) {
-            observer.error(`HTTP ${response.status}: ${response.statusText}`);
-            return;
-          }
-          const reader = response.body.getReader();
-          const decoder = new TextDecoder();
-          const readChunk = () => {
-            reader.read().then(({ value, done }) => {
-              if (done) {
-                observer.complete();
-                return;
-              }
-              const text = decoder.decode(value, { stream: true });
-              for (const part of text.split('\n\n')) {
-                const trimmed = part.trim();
-                if (!trimmed.startsWith('data:')) {continue;}
-                const jsonStr = trimmed.replace(/^data:\s*/, '');
-                if (!jsonStr || jsonStr === '[DONE]') {continue;}
-                try {
-                  const event = JSON.parse(jsonStr) as COREStreamEvent;
-                  observer.next(event);
-                } catch (e) {
-                  console.warn('Failed to parse SSE event:', jsonStr, e);
-                }
-              }
-              readChunk();
-            });
-          };
-          readChunk();
-        })
-        .catch((err) => observer.error(err));
-    });
+    const url = `${this.engineApi}/runs/${runId}/stream?user_input=${encodeURIComponent(userInput)}`;
+    return this._streamEvents<COREStreamEvent>(url, { method: 'GET' });
+  }
+
+  /**
+   * Carry out the held steps the user approved, as a new run with the same plan.
+   * Send only the action ids that were shown: anything else is held again.
+   */
+  approveHeldSteps(runId: string, actionIds: string[]): Observable<COREStreamEvent> {
+    return this._streamEvents<COREStreamEvent>(
+      `${this.engineApi}/runs/${encodeURIComponent(runId)}/approve`,
+      { method: 'POST', body: JSON.stringify({ approved_actions: actionIds }) }
+    );
   }
 
   /**
