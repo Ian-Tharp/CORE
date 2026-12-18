@@ -121,8 +121,8 @@ model wrote.
 - `CORE_CONFIRM_WRITES=0` turns this off too.
 
 Set these in `backend/.env` and restart. They are not fields of the agent record, because anyone who
-can edit agents could then approve their own writes. A server id that CORE does not configure itself
-is defined by the agent record, so trusting or allowing such an id trusts whoever can edit agents.
+can edit agents could then approve their own writes. The ids are those of the
+[configured servers](agent-factory-mcp.md#configuring-mcp-servers-for-agents).
 
 ## Part 2: dependency latch
 

@@ -17,7 +17,6 @@ DONE: MCP server health checks (check_mcp_servers)
 from __future__ import annotations
 
 import asyncio
-import json
 import os
 import shutil
 import time
@@ -26,6 +25,7 @@ from pathlib import Path
 from typing import Dict, Any, List, Optional
 from enum import Enum
 
+from app.config.mcp_servers import load_mcp_config as _load_mcp_config
 from app.dependencies import get_db_pool, get_ollama_client
 import logging
 
@@ -243,37 +243,6 @@ async def check_engine_state() -> HealthCheck:
             status=HealthStatus.DEGRADED,
             message=f"Engine check error: {str(e)}",
         )
-
-
-def _load_mcp_config() -> Dict[str, Any]:
-    """
-    Load MCP server configuration from .mcp.json.
-
-    Searches:
-    1. Path in CORE_MCP_CONFIG env var
-    2. Project root (four levels above this file's location)
-    3. Current working directory
-
-    Returns an empty ``{"mcpServers": {}}`` dict when no file is found.
-    """
-    candidates = []
-
-    env_path = os.getenv("CORE_MCP_CONFIG")
-    if env_path:
-        candidates.append(Path(env_path))
-
-    # Standard project root (backend/app/core/health.py → ../../../../.mcp.json)
-    candidates.append(Path(__file__).resolve().parents[3] / ".mcp.json")
-    candidates.append(Path.cwd() / ".mcp.json")
-
-    for path in candidates:
-        if path.is_file():
-            try:
-                return json.loads(path.read_text(encoding="utf-8"))
-            except Exception as exc:
-                logger.debug("Failed to parse MCP config at %s: %s", path, exc)
-
-    return {"mcpServers": {}}
 
 
 async def check_mcp_servers() -> HealthCheck:
