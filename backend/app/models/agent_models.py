@@ -19,9 +19,11 @@ For junior developers:
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field, field_validator
-from typing import List, Dict, Any, Optional, Literal
+from pydantic import AfterValidator, BaseModel, Field, field_validator
+from typing import Annotated, List, Dict, Any, Optional, Literal
 from datetime import datetime
+
+from app.config.mcp_servers import check_agent_servers
 
 # =============================================================================
 # NESTED MODELS (Building blocks for main models)
@@ -36,13 +38,14 @@ class MCPServerConfig(BaseModel):
         {
             "server_id": "mcp-obsidian",
             "tools": ["search_nodes", "get_file_contents"],
-            "config": {"vault_path": "/Digital Brain"}
+            "config": {}
         }
 
     This tells the Agent Factory:
       1. Which MCP server to connect to
       2. Which specific tools from that server the agent can use
-      3. Any server-specific configuration needed
+
+    The server itself is configured by the owner (app/config/mcp_servers.py).
     """
 
     server_id: str = Field(
@@ -62,8 +65,15 @@ class MCPServerConfig(BaseModel):
 
     config: Dict[str, Any] = Field(
         default_factory=dict,
-        description="Server-specific configuration (authentication, paths, etc.)",
+        description="Not used and must be empty: the owner configures servers",
     )
+
+
+# For request models. AgentConfig keeps the plain list, so that older records
+# still load; the MCP service ignores what they may not set.
+RequestedMCPServers = Annotated[
+    List[MCPServerConfig], AfterValidator(check_agent_servers)
+]
 
 
 class AgentCapability(BaseModel):
@@ -392,7 +402,7 @@ class AgentCreateRequest(BaseModel):
     personality_traits: Dict[str, float] = Field(default_factory=dict)
     capabilities: List[AgentCapability] = Field(default_factory=list)
     interests: List[str] = Field(default_factory=list)
-    mcp_servers: List[MCPServerConfig] = Field(default_factory=list)
+    mcp_servers: RequestedMCPServers = Field(default_factory=list)
     custom_tools: List[Dict[str, Any]] = Field(default_factory=list)
     consciousness_phase: Optional[int] = Field(None, ge=1, le=4)
     is_active: bool = True
@@ -429,7 +439,7 @@ class AgentUpdateRequest(BaseModel):
     personality_traits: Optional[Dict[str, float]] = None
     capabilities: Optional[List[AgentCapability]] = None
     interests: Optional[List[str]] = None
-    mcp_servers: Optional[List[MCPServerConfig]] = None
+    mcp_servers: Optional[RequestedMCPServers] = None
     custom_tools: Optional[List[Dict[str, Any]]] = None
     consciousness_phase: Optional[int] = Field(None, ge=1, le=4)
     is_active: Optional[bool] = None

@@ -24,6 +24,28 @@ Clears all known vulnerabilities in the backend's Python packages. Stored runs l
 
 ---
 
+## Session: December 18, 2026 — MCP servers are the owner's choice
+
+### Agents can only use MCP servers the owner has configured
+An agent record picks a configured server by name. The built-in servers are `mcp-obsidian`, `memory`
+and `filesystem`; add your own to `.mcp.json` or the file named by `CORE_MCP_CONFIG`. Creating or
+editing an agent or spawn template with any other server, or with a non-empty `config`, returns 422.
+
+**Upgrade note:** the seeded agents and agents that use the built-in servers without `config` need no
+change. If an agent has a custom server in its `mcp_servers[].config`:
+1. Copy that `config` object to `mcpServers` in `.mcp.json` (with Docker: `backend/.mcp.json`), under
+   the agent's `server_id`.
+2. Restart the backend. The agent finds the server by name; the old `config` is ignored.
+
+For the built-in servers, move these `config` values to `backend/.env`: `OBSIDIAN_API_KEY` keeps its
+name, `vault_path` is `OBSIDIAN_VAULT_PATH`, and `allowed_directories` is `CORE_MCP_FILESYSTEM_DIR`.
+Servers already listed in your `.mcp.json` can now be selected for agents: remove the ones agents
+should not use. `GET /mcp/registry` no longer returns the values of `env`. See
+`docs/architecture/agent-factory-mcp.md`.
+**Status:** ✅ Complete
+
+---
+
 ## Session: December 18, 2026 — MCP writes by agents
 
 ### Agents no longer write through MCP without approval

@@ -35,7 +35,7 @@ class TestLoadMcpConfig:
         """When no .mcp.json exists anywhere, returns empty mcpServers dict."""
         # Patch Path.is_file so no candidate is found
         with patch.dict(os.environ, {}, clear=False), patch(
-            "app.core.health.Path"
+            "app.config.mcp_servers.Path"
         ) as mock_path_cls:
             # Make every Path(...).is_file() return False
             instance = MagicMock()

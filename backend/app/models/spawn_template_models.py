@@ -22,7 +22,11 @@ from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
-from app.models.agent_models import AgentCapability, MCPServerConfig
+from app.models.agent_models import (
+    AgentCapability,
+    MCPServerConfig,
+    RequestedMCPServers,
+)
 
 
 class SpawnTemplate(BaseModel):
@@ -131,7 +135,7 @@ class SpawnTemplateCreate(BaseModel):
     personality_traits: Dict[str, float] = Field(default_factory=dict)
     capabilities: List[AgentCapability] = Field(default_factory=list)
     interests: List[str] = Field(default_factory=list)
-    mcp_servers: List[MCPServerConfig] = Field(default_factory=list)
+    mcp_servers: RequestedMCPServers = Field(default_factory=list)
     custom_tools: List[Dict[str, Any]] = Field(default_factory=list)
     tags: List[str] = Field(default_factory=list)
     version: str = "1.0.0"
@@ -156,7 +160,7 @@ class SpawnTemplateUpdate(BaseModel):
     personality_traits: Optional[Dict[str, float]] = None
     capabilities: Optional[List[AgentCapability]] = None
     interests: Optional[List[str]] = None
-    mcp_servers: Optional[List[MCPServerConfig]] = None
+    mcp_servers: Optional[RequestedMCPServers] = None
     custom_tools: Optional[List[Dict[str, Any]]] = None
     tags: Optional[List[str]] = None
     version: Optional[str] = None
@@ -194,7 +198,7 @@ class SpawnFromTemplateRequest(BaseModel):
         None,
         description="Additional interests merged with the template's list",
     )
-    extra_mcp_servers: Optional[List[MCPServerConfig]] = Field(
+    extra_mcp_servers: Optional[RequestedMCPServers] = Field(
         None,
         description="Additional MCP servers to attach",
     )
