@@ -1,4 +1,4 @@
-import { Component, Input, OnInit } from '@angular/core';
+import { Component, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { MatIconModule } from '@angular/material/icon';
@@ -24,6 +24,7 @@ export interface MessageContent {
   standalone: true,
   imports: [CommonModule, MatIconModule, MatButtonModule],
   templateUrl: './message-renderer.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './message-renderer.component.scss'
 })
 export class MessageRendererComponent implements OnInit {

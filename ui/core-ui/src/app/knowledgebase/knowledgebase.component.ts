@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ViewChild, ElementRef, inject, TemplateRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild, ElementRef, inject, TemplateRef, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormControl, FormGroup, FormBuilder } from '@angular/forms';
 import { MatTabsModule } from '@angular/material/tabs';
@@ -74,6 +74,7 @@ type TabView = 'personal' | 'global' | 'activity';
   ],
   templateUrl: './knowledgebase.component.html',
   styleUrl: './knowledgebase.component.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   animations: [
     trigger('fileAnimation', [
       transition('* => *', [

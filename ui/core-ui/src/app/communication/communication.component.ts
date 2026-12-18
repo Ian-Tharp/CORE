@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ViewChild, ViewChildren, ElementRef, QueryList, AfterViewChecked, HostListener } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild, ViewChildren, ElementRef, QueryList, AfterViewChecked, HostListener, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -33,6 +33,7 @@ import { takeUntil } from 'rxjs/operators';
     MessageRendererComponent
   ],
   templateUrl: './communication.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './communication.component.scss'
 })
 export class CommunicationComponent implements OnInit, OnDestroy, AfterViewChecked {

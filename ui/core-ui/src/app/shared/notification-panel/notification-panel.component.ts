@@ -1,4 +1,4 @@
-import { Component, Input, Output, EventEmitter, OnInit, OnDestroy } from '@angular/core';
+import { Component, Input, Output, EventEmitter, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { StatusIndicatorComponent } from '../status-indicator';
 import {
@@ -23,6 +23,7 @@ import {
  * </app-notification-panel>
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-notification-panel',
   standalone: true,
   imports: [CommonModule, StatusIndicatorComponent],

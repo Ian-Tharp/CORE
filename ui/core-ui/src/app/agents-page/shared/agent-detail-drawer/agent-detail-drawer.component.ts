@@ -1,4 +1,4 @@
-import { Component, EventEmitter, HostListener, Input, Output } from '@angular/core';
+import { Component, EventEmitter, HostListener, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
@@ -11,6 +11,7 @@ import { LibraryAgent } from '../../../models/agent.models';
   standalone: true,
   imports: [CommonModule, MatIconModule, MatButtonModule, MatChipsModule, MatTabsModule],
   templateUrl: './agent-detail-drawer.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./agent-detail-drawer.component.scss']
 })
 export class AgentDetailDrawerComponent {

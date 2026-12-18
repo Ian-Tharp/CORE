@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnDestroy, ViewChild } from '@angular/core';
+import { Component, ElementRef, OnDestroy, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -24,6 +24,7 @@ import { ApprovalCardComponent } from './approval-card.component';
   standalone: true,
   templateUrl: './engine-playground.component.html',
   styleUrls: ['./engine-playground.component.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     CommonModule, FormsModule,
     MatButtonModule, MatCardModule, MatIconModule,

@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { ConfirmationRequiredEvent, HeldStep } from '../services/engine/engine.service';
@@ -24,6 +24,7 @@ export function visibleText(value: unknown): string {
   standalone: true,
   imports: [MatButtonModule, MatIconModule],
   templateUrl: './approval-card.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./approval-card.component.scss']
 })
 export class ApprovalCardComponent {

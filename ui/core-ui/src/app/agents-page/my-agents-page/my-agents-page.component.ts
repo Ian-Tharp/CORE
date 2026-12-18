@@ -1,4 +1,4 @@
-import { Component, HostListener, OnDestroy, ViewChild } from '@angular/core';
+import { Component, HostListener, OnDestroy, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
@@ -29,6 +29,7 @@ import { Observable, Subject, combineLatest, startWith, switchMap, takeUntil } f
     AgentDetailDrawerComponent
   ],
   templateUrl: './my-agents-page.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./my-agents-page.component.scss']
 })
 export class MyAgentsPageComponent implements OnDestroy {

@@ -1,4 +1,4 @@
-import { Component, ViewChild, ElementRef, Input, Output, EventEmitter, OnChanges, SimpleChanges, NgZone } from '@angular/core';
+import { Component, ViewChild, ElementRef, Input, Output, EventEmitter, OnChanges, SimpleChanges, NgZone, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -32,6 +32,7 @@ import { trigger, style, transition, animate } from '@angular/animations';
   templateUrl: './chat-window.component.html',
   styleUrl: './chat-window.component.scss',
   encapsulation: ViewEncapsulation.None,
+  changeDetection: ChangeDetectionStrategy.Eager,
   animations: [
     trigger('slideDown', [
       transition(':enter', [

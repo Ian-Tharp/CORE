@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 
 import { DiscordBridgeIndicator } from '../../services/discord-bridge/discord-bridge.service';
 
@@ -6,6 +6,7 @@ import { DiscordBridgeIndicator } from '../../services/discord-bridge/discord-br
   selector: 'app-discord-bridge-status-badge',
   standalone: true,
   templateUrl: './discord-bridge-status-badge.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './discord-bridge-status-badge.component.scss'
 })
 export class DiscordBridgeStatusBadgeComponent {
