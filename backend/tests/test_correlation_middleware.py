@@ -20,7 +20,6 @@ from app.middleware.correlation import (
 from app.middleware.logging import get_correlation_id
 from app.core.middleware import RequestContextMiddleware
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------

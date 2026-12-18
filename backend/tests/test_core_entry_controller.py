@@ -9,11 +9,11 @@ on a minimal app; a dedicated class exercises the real auth dependency.
 from __future__ import annotations
 
 import json
-from types import SimpleNamespace
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from langchain_core.messages import AIMessage
 
 import app.auth as auth
 import app.controllers.core_entry as ce
@@ -32,7 +32,7 @@ class FakeLLM:
         self.calls.append(prompts)
         if self.error is not None:
             raise self.error
-        return SimpleNamespace(content=self.content)
+        return AIMessage(content=self.content)
 
 
 class FakeFactory:
@@ -171,7 +171,7 @@ class TestSteps:
         assert data["step"] == "Comprehension"
         assert data["text"] == llm.content
         assert data["routing_decision"] == "orchestration"
-        (system, user) = llm.calls[0]
+        system, user = llm.calls[0]
         assert system[0] == "system" and "Classify" in system[1]
         assert user == ("user", "do X")
         assert llm.factory.builds == [("llama3.2", 0.2)]

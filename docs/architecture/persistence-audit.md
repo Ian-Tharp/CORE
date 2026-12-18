@@ -39,7 +39,6 @@
 | `services/event_publisher.py` | `EventPublisher._manager` — reference to ws_manager | **None** — reference to singleton | No change needed. |
 | `services/health_aggregator.py` | `_SERVICE_START_TIME: float` — process start timestamp | **None** — inherently per-process | No change needed. |
 | `services/memory_service.py` | `MemoryService.store: InMemoryStore` — LangMem coordination layer | **Low** — internal LangMem state; all actual memory ops use pgvector repo | Monitor for correctness; actual data is in PostgreSQL. |
-| `services/memory_service.py` | `MemoryService.langmem_manager` — LangMem manager instance | **Low** — recreated on initialize() | No change needed. |
 | `controllers/engine.py` | `_active_runs: Dict[str, COREState]` — all active CORE engine runs | **High** — in-flight cognitive runs lost on restart; no way to resume | Consider persisting run state to DB (partially done via run_repository). |
 | `controllers/agent_ws.py` | `AgentWebSocketManager.agent_connections: Dict` — agent websockets | **Low** — WebSocket connections are inherently ephemeral | No change needed. |
 | `websocket_manager.py` | `ConnectionManager.active_connections: Dict` | **Low** — ephemeral websocket state | No change needed. |

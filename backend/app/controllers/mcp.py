@@ -5,17 +5,15 @@ Provides endpoints for discovering and managing MCP tools available to agents.
 """
 
 from typing import Dict, List, Optional, Any
-import json
 import os
 import asyncio
 import subprocess
-from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel
 
 from app.auth import require_api_key as require_auth
-
+from app.config.mcp_servers import load_mcp_config
 
 router = APIRouter(prefix="/mcp", tags=["MCP Tools"])
 
@@ -46,21 +44,6 @@ class MCPRegistry(BaseModel):
 
     servers: List[MCPServer] = []
     total_tools: int = 0
-
-
-def load_mcp_config() -> Dict[str, Any]:
-    """Load MCP configuration from .mcp.json file."""
-    config_path = Path(__file__).parent.parent.parent.parent / ".mcp.json"
-
-    if not config_path.exists():
-        return {"mcpServers": {}}
-
-    try:
-        with open(config_path, "r") as f:
-            return json.load(f)
-    except Exception as e:
-        print(f"Error loading MCP config: {e}")
-        return {"mcpServers": {}}
 
 
 async def discover_server_tools(
@@ -178,7 +161,8 @@ async def get_mcp_registry(_auth: Dict = Depends(require_auth)) -> MCPRegistry:
             type=server_config.get("type", "unknown"),
             command=server_config.get("command"),
             args=server_config.get("args", []),
-            env=server_config.get("env", {}),
+            # Names only: the values are often credentials.
+            env={name: "***" for name in server_config.get("env") or {}},
             status="configured",  # In real implementation, check if server is running
             tools=tools,
         )

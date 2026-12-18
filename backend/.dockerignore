@@ -29,3 +29,4 @@ node_modules/
 # Secrets: passed in at runtime, never baked into the image
 .env
 .env.*
+.mcp.json

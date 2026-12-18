@@ -21,7 +21,6 @@ from fastapi.testclient import TestClient
 
 import app.repository.communication_repository as comm_repo_module
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------

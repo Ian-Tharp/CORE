@@ -76,7 +76,7 @@ async def get_agent_tools(
         for server_cfg in agent.mcp_servers or []:
             try:
                 # Access protected method intentionally with clear boundary (read-only tool discovery).
-                server_tools = await mcp_service._get_server_tools(server_cfg.server_id, server_cfg.config)  # type: ignore[attr-defined]
+                server_tools = await mcp_service._get_server_tools(server_cfg.server_id)  # type: ignore[attr-defined]
                 for t in server_tools:
                     tools.append(
                         AgentToolDTO(

@@ -16,7 +16,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from app.services.webhook_service import WebhookEvent
 from app.core.health import HealthStatus, fire_health_alert
 
-
 # ---------------------------------------------------------------------------
 # WebhookEvent — new health alert events
 # ---------------------------------------------------------------------------

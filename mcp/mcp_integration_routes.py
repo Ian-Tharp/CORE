@@ -11,7 +11,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from pydantic import BaseModel, Field
 
-from .mcp_client_manager import MCPClientManager, MCPRequest, MCPResponse
+from mcp_client_manager import MCPClientManager, MCPRequest, MCPResponse
 
 # Initialize router
 router = APIRouter(prefix="/mcp", tags=["MCP Integration"])
@@ -296,7 +296,8 @@ async def websocket_endpoint(websocket: WebSocket):
 # Example of how to mount these routes in your main FastAPI app:
 """
 from fastapi import FastAPI
-from mcp.mcp_integration_routes import router as mcp_router
+# with mcp/ on sys.path
+from mcp_integration_routes import router as mcp_router
 
 app = FastAPI()
 

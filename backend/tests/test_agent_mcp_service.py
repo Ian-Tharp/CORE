@@ -5,22 +5,23 @@ and graceful degradation when MCP adapters are absent.
 Sentinel-value contract:
 - Remove _is_cache_valid TTL check → stale tools served indefinitely → test fails
 - Remove allowed_tools filter → agents receive all tools instead of their subset → test fails
-- Remove unknown server fallback → agent_config ignored, service returns [] → test fails
 - Remove empty env-var stripping → blank secrets sent to subprocess env → test fails
 - Remove clear_cache(server_id) pop → specific cache eviction silently fails → test fails
 """
 
 from __future__ import annotations
 
+import os
 from datetime import datetime, timedelta
 from typing import Any, Dict, List
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from langchain_core.tools import StructuredTool
 
+from app.config.mcp_servers import configured_servers
 from app.models.agent_models import MCPServerConfig
 from app.services.agent_mcp_service import AgentMCPService, get_agent_mcp_service
-
 
 # ===========================================================================
 # Helpers
@@ -31,10 +32,17 @@ def _make_service() -> AgentMCPService:
     return AgentMCPService()
 
 
-def _make_tool(name: str) -> MagicMock:
-    t = MagicMock()
-    t.name = name
-    return t
+def _make_tool(name: str) -> StructuredTool:
+    async def call(**arguments):
+        return "ran", None
+
+    return StructuredTool(
+        name=name,
+        description="",
+        args_schema={"type": "object", "properties": {}},
+        coroutine=call,
+        response_format="content_and_artifact",
+    )
 
 
 def _make_mcp_config(
@@ -140,60 +148,29 @@ class TestClearCache:
 
 
 # ===========================================================================
-# _get_server_config — config building
+# configured_servers — built-in servers
 # ===========================================================================
 
 
-class TestGetServerConfig:
+class TestBuiltinServers:
     def test_known_server_obsidian_has_stdio_transport(self):
         """'mcp-obsidian' must return a stdio transport config."""
-        svc = _make_service()
-        config = svc._get_server_config("mcp-obsidian", {})
-        assert config["transport"] == "stdio"
+        assert configured_servers()["mcp-obsidian"]["transport"] == "stdio"
 
     def test_known_server_memory_uses_npx(self):
         """'memory' must use npx as command."""
-        svc = _make_service()
-        config = svc._get_server_config("memory", {})
-        assert config["command"] == "npx"
-
-    def test_unknown_server_falls_back_to_agent_config(self):
-        """
-        SENTINEL — unrecognised server_id must use agent_config as fallback.
-        Return {} always → agent's custom server never connected → test fails.
-        """
-        svc = _make_service()
-        agent_cfg = {"url": "http://SENTINEL_HOST:9999", "transport": "http"}
-        config = svc._get_server_config("custom-server", agent_cfg)
-        assert config["url"] == "http://SENTINEL_HOST:9999"
+        assert configured_servers()["memory"]["command"] == "npx"
 
     def test_empty_env_vars_stripped(self):
         """
         SENTINEL — blank env values must be removed from the config.
         Keep empty strings → subprocess receives blank env vars / blank secrets → test fails.
         """
-        svc = _make_service()
-        # Ensure OBSIDIAN_API_KEY is empty in env so _get_server_config produces blank
-        import os
-
         with patch.dict(
-            os.environ, {"OBSIDIAN_API_KEY": "", "OBSIDIAN_VAULT_PATH": ""}
+            os.environ, {"OBSIDIAN_API_KEY": "", "OBSIDIAN_VAULT_PATH": "/vault"}
         ):
-            config = svc._get_server_config("mcp-obsidian", {})
-        env = config.get("env", {})
-        for val in env.values():
-            assert val != "", f"Empty env var found: {env}"
-
-    def test_agent_config_overrides_env_for_obsidian(self):
-        """agent_config values must override os.getenv for Obsidian config."""
-        svc = _make_service()
-        import os
-
-        with patch.dict(os.environ, {"OBSIDIAN_API_KEY": "env_key"}):
-            config = svc._get_server_config(
-                "mcp-obsidian", {"OBSIDIAN_API_KEY": "SENTINEL_OVERRIDE"}
-            )
-        assert config["env"].get("OBSIDIAN_API_KEY") == "SENTINEL_OVERRIDE"
+            config = configured_servers()["mcp-obsidian"]
+        assert config["env"] == {"OBSIDIAN_VAULT_PATH": "/vault"}
 
 
 # ===========================================================================
@@ -258,7 +235,7 @@ class TestGetToolsForAgent:
         svc = _make_service()
         good_tool = _make_tool("SENTINEL_GOOD_TOOL")
 
-        async def _fake_get(server_id, config):
+        async def _fake_get(server_id):
             if server_id == "bad-server":
                 raise RuntimeError("server unreachable")
             return [good_tool]
@@ -283,7 +260,7 @@ class TestGetToolsForAgent:
         tools_a = [_make_tool("tool-server-a")]
         tools_b = [_make_tool("tool-server-b")]
 
-        async def _fake_get(server_id, config):
+        async def _fake_get(server_id):
             return tools_a if server_id == "srv-a" else tools_b
 
         with patch(

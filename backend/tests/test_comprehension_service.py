@@ -27,7 +27,6 @@ from app.models.comprehension_models import (
 )
 from app.services.comprehension_service import ComprehensionService
 
-
 # ===========================================================================
 # Helpers
 # ===========================================================================

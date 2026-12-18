@@ -30,8 +30,7 @@ async def ensure_api_key_tables() -> None:
     pool = await get_db_pool()
     async with pool.acquire() as conn:
         async with conn.transaction():
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS api_keys (
                     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                     key_hash VARCHAR(64) UNIQUE NOT NULL,
@@ -43,8 +42,7 @@ async def ensure_api_key_tables() -> None:
                     request_count BIGINT DEFAULT 0,
                     is_active BOOLEAN DEFAULT TRUE
                 )
-                """
-            )
+                """)
             await conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_api_keys_name ON api_keys(name)"
             )
@@ -179,15 +177,13 @@ async def list_all_active() -> List[Dict[str, Any]]:
     try:
         pool = await get_db_pool()
         async with pool.acquire() as conn:
-            rows = await conn.fetch(
-                """
+            rows = await conn.fetch("""
                 SELECT id, key_hash, name, description, permissions,
                        created_at, last_used, request_count
                 FROM api_keys
                 WHERE is_active = TRUE
                 ORDER BY created_at DESC
-                """
-            )
+                """)
             return [_row_to_dict(row) for row in rows]
     except Exception as exc:
         logger.error("Failed to list API keys: %s", exc)

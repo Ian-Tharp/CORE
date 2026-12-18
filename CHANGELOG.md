@@ -3,6 +3,94 @@
 
 ---
 
+## Session: December 18, 2026 — MCP registry installs and runs again
+
+### `mcp/` has current packages and a CI check
+The registry service and example server in `mcp/` install again, with no known vulnerabilities in their
+packages. CI installs them, starts both and calls a tool. The CORE backend does not use this folder.
+
+**Upgrade notes:**
+- Start the registry from inside `mcp/` with `uvicorn mcp_registry_service:app`. Import its modules by
+  name: `mcp.<module>` no longer exists, because `mcp` is the PyPI package.
+- It connects to PostgreSQL with psycopg 3. Change a `MCP_DATABASE_URL` that names another driver.
+**Status:** ✅ Complete
+
+---
+
+## Session: December 18, 2026 — Agent updates and memories
+
+### Editing an agent's tools, traits or capabilities
+`PATCH /agents/{id}` now writes `personality_traits`, `capabilities`, `mcp_servers` and `custom_tools`
+the way `POST /agents` does, as JSON.
+**Status:** ✅ Complete
+
+### `MEMORY_FILE_PATH` for the built-in memory server
+Set it in `backend/.env` to keep agent memories outside the npx cache. The default location has not
+changed. See "Keeping agent memories" in `docs/architecture/agent-factory-mcp.md` for how to move
+existing data.
+**Status:** ✅ Complete
+
+---
+
+## Session: December 18, 2026 — LangChain 1.x
+
+### Backend moved to LangChain 1.x, the OpenAI 3.x SDK and the Anthropic 2.x SDK
+Clears all known vulnerabilities in the backend's Python packages. Stored runs load unchanged.
+
+**Upgrade notes:**
+- Run `uv sync` in `backend/` (or rebuild the image). Formatting now needs black 26.
+- An agent run stops after 13 model calls, as before, but now replies that it hit the limit instead
+  of failing without a reply.
+- An engine run that uses every retry of every plan revision now finishes with a low-confidence
+  answer. It used to fail at LangGraph's limit of 25 steps.
+- OpenAI models that only exist on the Responses API (such as `gpt-5-pro`) now work for agents. GPT-6
+  models use that API when they have tools. A proxy set with `OPENAI_BASE_URL` must support it.
+- Anthropic requests send the key as `Authorization: Bearer`, not `x-api-key`, and use API version
+  `2026-10-21`. This matters only if a proxy reads that header.
+- `langchain-community`, `langchain-postgres`, `fastmcp` and `langmem` are no longer installed. CORE
+  did not use them.
+**Status:** ✅ Complete
+
+---
+
+## Session: December 18, 2026 — MCP servers are the owner's choice
+
+### Agents can only use MCP servers the owner has configured
+An agent record picks a configured server by name. The built-in servers are `mcp-obsidian`, `memory`
+and `filesystem`; add your own to `.mcp.json` or the file named by `CORE_MCP_CONFIG`. Creating or
+editing an agent or spawn template with any other server, or with a non-empty `config`, returns 422.
+
+**Upgrade note:** the seeded agents and agents that use the built-in servers without `config` need no
+change. If an agent has a custom server in its `mcp_servers[].config`:
+1. Copy that `config` object to `mcpServers` in `.mcp.json` (with Docker: `backend/.mcp.json`), under
+   the agent's `server_id`.
+2. Restart the backend. The agent finds the server by name; the old `config` is ignored.
+
+For the built-in servers, move these `config` values to `backend/.env`: `OBSIDIAN_API_KEY` keeps its
+name, `vault_path` is `OBSIDIAN_VAULT_PATH`, and `allowed_directories` is `CORE_MCP_FILESYSTEM_DIR`.
+Servers already listed in your `.mcp.json` can now be selected for agents: remove the ones agents
+should not use. `GET /mcp/registry` no longer returns the values of `env`. See
+`docs/architecture/agent-factory-mcp.md`.
+**Status:** ✅ Complete
+
+---
+
+## Session: December 18, 2026 — MCP writes by agents
+
+### Agents no longer write through MCP without approval
+MCP tools called by factory agents (mentions in the Commons) go through the same guard as engine
+steps. Mentions run unattended, so a held call does not run and the reply lists it. Every MCP tool
+counts as a write, except the known read tools of the servers CORE configures itself.
+
+**Upgrade note:** agents that write through MCP today, including the seeded ones that add memory
+entities or patch Obsidian notes, stop doing so until you allow it. In `backend/.env`, set
+`CORE_MCP_WRITE_ALLOWLIST=memory.create_entities,agent_id:server.tool` for the tools you want, and
+`CORE_MCP_TRUSTED_SERVERS=server_id` for servers whose read-only hints you trust. See
+`docs/architecture/action-confirmation.md`.
+**Status:** ✅ Complete
+
+---
+
 ## Session: December 17, 2026 — Approving held writes
 
 ### Approval card and `POST /engine/runs/{run_id}/approve`

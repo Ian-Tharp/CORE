@@ -30,6 +30,7 @@ Performance considerations:
 
 from __future__ import annotations
 
+import json
 import logging
 from typing import List, Optional, Dict, Any
 from datetime import datetime
@@ -45,6 +46,15 @@ from app.models.agent_models import (
 )
 
 logger = logging.getLogger(__name__)
+
+_JSONB_COLUMNS = {"personality_traits", "capabilities", "mcp_servers", "custom_tools"}
+
+
+def _to_jsonb(value: Any) -> Optional[str]:
+    """The driver takes JSONB values as JSON text. None stays SQL NULL."""
+    if value is None:
+        return None
+    return json.dumps(value, default=lambda model: model.model_dump())
 
 
 # =============================================================================
@@ -103,8 +113,7 @@ async def list_agents(
 
     # Build dynamic query based on filters
     # Using parameterized queries for security and performance
-    query_parts = [
-        """
+    query_parts = ["""
         SELECT
             agent_id, agent_name, agent_type, display_name, avatar_url,
             description, system_prompt, personality_traits, capabilities,
@@ -112,8 +121,7 @@ async def list_agents(
             is_active, current_status, created_at, updated_at, version, author, model
         FROM agents
         WHERE 1=1
-        """
-    ]
+        """]
 
     params: List[Any] = []
 
@@ -139,15 +147,13 @@ async def list_agents(
         search_pattern = f"%{search_query}%"
         params.append(search_pattern)
         param_idx = len(params)
-        query_parts.append(
-            f"""
+        query_parts.append(f"""
             AND (
                 agent_name ILIKE ${param_idx}
                 OR description ILIKE ${param_idx}
                 OR array_to_string(interests, ' ') ILIKE ${param_idx}
             )
-        """
-        )
+        """)
 
     if tags is not None and len(tags) > 0:
         # Tag filtering: agent must have ALL specified tags
@@ -346,37 +352,6 @@ async def create_agent(agent: AgentConfig) -> str:
     """
 
     try:
-        import json
-
-        # Serialize complex types to JSON strings for JSONB columns
-        personality_json = (
-            json.dumps(agent.personality_traits) if agent.personality_traits else "{}"
-        )
-        capabilities_json = (
-            json.dumps(
-                [
-                    c.model_dump() if hasattr(c, "model_dump") else c
-                    for c in agent.capabilities
-                ]
-            )
-            if agent.capabilities
-            else "[]"
-        )
-        interests_list = agent.interests if agent.interests else []
-        mcp_servers_json = (
-            json.dumps(
-                [
-                    s.model_dump() if hasattr(s, "model_dump") else s
-                    for s in agent.mcp_servers
-                ]
-            )
-            if agent.mcp_servers
-            else "[]"
-        )
-        custom_tools_json = (
-            json.dumps(agent.custom_tools) if agent.custom_tools else "[]"
-        )
-
         async with pool.acquire() as conn:
             result = await conn.fetchval(
                 query,
@@ -387,11 +362,11 @@ async def create_agent(agent: AgentConfig) -> str:
                 agent.avatar_url,
                 agent.description,
                 agent.system_prompt,
-                personality_json,
-                capabilities_json,
-                interests_list,
-                mcp_servers_json,
-                custom_tools_json,
+                _to_jsonb(agent.personality_traits or {}),
+                _to_jsonb(agent.capabilities or []),
+                agent.interests or [],
+                _to_jsonb(agent.mcp_servers or []),
+                _to_jsonb(agent.custom_tools or []),
                 agent.consciousness_phase,
                 agent.is_active,
                 agent.current_status,
@@ -464,7 +439,7 @@ async def update_agent(agent_id: str, updates: Dict[str, Any]) -> None:
 
     for i, (key, value) in enumerate(updates.items(), start=1):
         set_clauses.append(f"{key} = ${i}")
-        params.append(value)
+        params.append(_to_jsonb(value) if key in _JSONB_COLUMNS else value)
 
     # Add agent_id as the last parameter
     params.append(agent_id)
@@ -702,13 +677,11 @@ async def get_all_tags(
 
     # unnest(interests) expands the TEXT[] array into individual rows
     # so we can GROUP BY and COUNT each unique tag
-    query_parts = [
-        """
+    query_parts = ["""
         SELECT tag, COUNT(*) as count
         FROM agents, unnest(interests) AS tag
         WHERE 1=1
-        """
-    ]
+        """]
 
     params: List[Any] = []
 
@@ -776,8 +749,7 @@ async def search_agents_fulltext(
 
     # Build query with relevance scoring
     # Higher weight for name matches, lower for system_prompt
-    query_parts = [
-        f"""
+    query_parts = [f"""
         SELECT
             agent_id, agent_name, agent_type, display_name, avatar_url,
             description, system_prompt, personality_traits, capabilities,
@@ -796,8 +768,7 @@ async def search_agents_fulltext(
             OR array_to_string(interests, ' ') ILIKE $1
             OR system_prompt ILIKE $1
         )
-        """
-    ]
+        """]
 
     if agent_type is not None:
         params.append(agent_type)

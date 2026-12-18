@@ -13,7 +13,6 @@ from app.dependencies import (
     get_ollama_client,
 )
 
-
 router = APIRouter(prefix="/local-llm", tags=["local-llm"])
 logger = logging.getLogger(__name__)
 

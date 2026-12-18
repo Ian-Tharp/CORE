@@ -20,7 +20,6 @@ from app.repository.memory_repository import (
     MemoryStats,
 )
 
-
 # =============================================================================
 # FIXTURES
 # =============================================================================
@@ -109,7 +108,6 @@ class TestInitialization:
         """Memory service starts in an uninitialized state."""
         service = MemoryService()
         assert service._initialized is False
-        assert service.langmem_manager is None
         assert service.store is None
 
     @pytest.mark.asyncio

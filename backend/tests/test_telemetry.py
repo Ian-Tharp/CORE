@@ -26,7 +26,6 @@ from opentelemetry import trace as otel_trace
 
 from app.core.telemetry import setup_telemetry, get_tracer, reset_telemetry
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------

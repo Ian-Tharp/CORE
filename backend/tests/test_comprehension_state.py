@@ -21,7 +21,6 @@ from app.models.comprehension_state import (
     KnowledgeBaseResult,
 )
 
-
 # ===========================================================================
 # ComprehensionContext — Literals and defaults
 # ===========================================================================

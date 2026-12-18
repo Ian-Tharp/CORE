@@ -16,7 +16,6 @@ from app.core.tools.dispatcher import (
     WebResearchTool,
 )
 
-
 # --- tool dispatcher: parameters come from a model ---------------------------
 
 

@@ -25,7 +25,6 @@ from app.services.consciousness_council_bridge import (
     get_consciousness_council_bridge,
 )
 
-
 # ===========================================================================
 # Helpers
 # ===========================================================================

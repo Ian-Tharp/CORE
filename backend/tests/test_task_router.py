@@ -24,7 +24,6 @@ from app.models.task_models import (
 from app.repository.instance_repository import InstanceStatus, AgentInstance
 from app.services.task_router import TaskRouter
 
-
 # =============================================================================
 # TEST FIXTURES
 # =============================================================================
