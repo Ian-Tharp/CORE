@@ -6,6 +6,9 @@ services:
     container_name: mcp-registry
     ports:
       - "127.0.0.1:8000:8000"
+    env_file:
+      - path: .env
+        required: false
     environment:
       - MCP_DATABASE_URL=postgresql://mcp:mcp_password@postgres:5432/mcp_registry
       - MCP_REDIS_URL=redis://redis:6379
