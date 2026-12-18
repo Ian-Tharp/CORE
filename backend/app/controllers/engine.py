@@ -6,6 +6,7 @@ Endpoints:
 - POST /engine/run/stream - Execute with real-time SSE streaming
 - GET /engine/runs/{run_id} - Get execution state
 - GET /engine/runs/{run_id}/stream - Stream execution updates via SSE
+- POST /engine/runs/{run_id}/approve - Carry out a run's held steps (SSE)
 
 This is where consciousness infrastructure meets practical engineering.
 
@@ -18,14 +19,14 @@ Features:
 
 import json
 import asyncio
-from typing import Dict, Any, Optional
+from typing import Dict, Any, List, Optional
 from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, status, Depends
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from app.models.core_state import COREState
+from app.models.core_state import COREState, PendingConfirmation
 from app.core.langgraph.core_graph_v2 import get_core_graph
 from app.auth import optional_api_key, require_api_key
 from app.core.security import require_role, Role
@@ -78,6 +79,14 @@ class RunResponse(BaseModel):
     run_id: str
     status: str
     message: str
+    # Steps held for the user's go-ahead; approve via /runs/{run_id}/approve.
+    pending_confirmations: List[PendingConfirmation] = []
+
+
+class ApproveRequest(BaseModel):
+    """The held steps the user said yes to, by ``PendingConfirmation.action_id``."""
+
+    approved_actions: List[str] = Field(min_length=1)
 
 
 # ======================
@@ -179,6 +188,7 @@ async def run_core(
             run_id=state.run_id,
             status="completed" if final_state.is_complete() else "running",
             message=final_state.response or "Execution in progress",
+            pending_confirmations=final_state.pending_confirmations,
         )
 
     except Exception as e:
@@ -223,6 +233,7 @@ async def run_core_stream(
     - intent: Intent classification result
     - plan: Plan created with goal and steps
     - step: Step execution result
+    - confirmation_required: Steps held for the user's go-ahead (before result)
     - result: Final response
     - error: Error occurred
     """
@@ -366,6 +377,10 @@ async def run_core_stream(
             except Exception as e:
                 logger.warning(f"Failed to persist final state: {e}")
 
+            held = _confirmation_event(state.run_id, state)
+            if held:
+                yield _sse_event(held)
+
             # Final result
             yield _sse_event(
                 {
@@ -409,6 +424,37 @@ def _sse_event(data: dict) -> str:
     """Format data as an SSE event."""
     data["timestamp"] = datetime.utcnow().isoformat()
     return f"data: {json.dumps(data)}\n\n"
+
+
+def _confirmation_event(run_id: str, state: COREState) -> Optional[dict]:
+    """The event that asks the user to approve held steps, or None.
+
+    Carries each step's full params: what the user approves must be what runs.
+    """
+    # approve_run refuses a run that did not finish, so don't offer it.
+    if not state.pending_confirmations or not state.is_complete():
+        return None
+    steps = []
+    for held in state.pending_confirmations:
+        step = state.get_step(held.step_id)
+        steps.append(
+            {
+                **held.model_dump(),
+                "description": step.description if step else "",
+                "params": step.params if step else {},
+            }
+        )
+    return {
+        "event": "confirmation_required",
+        "run_id": run_id,
+        "steps": steps,
+        "waiting_steps": [
+            b.step_name or b.step_id
+            for b in state.blocked_actions
+            if b.kind == "awaiting_confirmation"
+        ],
+        "timestamp": datetime.utcnow().isoformat(),
+    }
 
 
 # NOTE: /runs/stats must be defined BEFORE /runs/{run_id} to avoid route matching issues
@@ -497,6 +543,108 @@ async def stream_run(
         StreamingResponse with SSE events
     """
 
+    # Get or create state
+    if run_id in _active_runs:
+        state = _active_runs[run_id]
+        # An approval is good for the run it was sent with, not for running the
+        # same state again.
+        state.config.pop("approved_capabilities", None)
+        state.config.pop("approved_actions", None)
+    else:
+        # Create new state with user input
+        state = COREState(run_id=run_id, user_input=user_input or "Hello, CORE!")
+        _active_runs[run_id] = state
+
+    return _stream_response(run_id, state)
+
+
+@router.post("/runs/{run_id}/approve")
+async def approve_run(
+    run_id: str,
+    request: ApproveRequest,
+    api_key: dict = Depends(require_role(Role.AGENT)),
+):
+    """
+    Carry out the held steps of a finished run that the user approved.
+
+    Starts a new run that keeps the held run's plan and results and runs only
+    the steps that waited, so what runs is what the user was shown. Steps not
+    listed in ``approved_actions`` (including a write that waited on an approved
+    one) are held again. Streams the same events as GET /runs/{run_id}/stream.
+
+    Each held run can be approved once. 409 if it has nothing matching to
+    approve, is still running, or was already approved.
+    """
+    held = await get_run(run_id, api_key)
+    held = _active_runs.setdefault(run_id, held)
+
+    # No await between this check and setting resumed_by: one approval wins.
+    capabilities = {p.action_id: p.capability_id for p in held.pending_confirmations}
+    if held.resumed_by:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "This approval was already used. Run it again."
+        )
+    if (
+        not held.is_complete()
+        or held.plan is None
+        or not set(request.approved_actions) <= capabilities.keys()
+    ):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "These steps are not waiting for approval. Run the request again.",
+        )
+
+    state = COREState(
+        conversation_id=held.conversation_id,
+        user_id=held.user_id,
+        user_input=held.user_input,
+        intent=held.intent,
+        plan=held.plan.model_copy(deep=True),
+        step_results=list(held.step_results),
+        pending_confirmations=list(held.pending_confirmations),
+        blocked_actions=list(held.blocked_actions),
+        resumed_from=run_id,
+        config={
+            **held.config,
+            "approved_capabilities": sorted(
+                {capabilities[a] for a in request.approved_actions}
+            ),
+            "approved_actions": request.approved_actions,
+        },
+    )
+    held.resumed_by = state.run_id
+    logger.info(
+        "Run %s: user approved %d held step(s) (%s); carried out by run %s",
+        run_id,
+        len(request.approved_actions),
+        ", ".join(state.config["approved_capabilities"]),
+        state.run_id,
+    )
+    _active_runs[state.run_id] = state
+    return _stream_response(state.run_id, state, persist=[held, state])
+
+
+# ======================
+# Helper Functions
+# ======================
+
+
+async def _persist(states: List[COREState]) -> None:
+    for state in states:
+        try:
+            await run_repository.save_run(state.model_dump())
+        except Exception as e:
+            logger.warning(f"Failed to persist run {state.run_id}: {e}")
+
+
+def _stream_response(
+    run_id: str, state: COREState, persist: Optional[List[COREState]] = None
+) -> StreamingResponse:
+    """SSE response that runs ``state`` and streams its progress.
+
+    ``persist``: states to save before the run starts and after it ends.
+    """
+
     async def event_generator():
         """
         Generate SSE events for CORE execution progress.
@@ -504,14 +652,7 @@ async def stream_run(
         Event format:
         data: {"event": "node_start", "node": "comprehension", "timestamp": "..."}
         """
-        # Get or create state
-        if run_id in _active_runs:
-            state = _active_runs[run_id]
-        else:
-            # Create new state with user input
-            state = COREState(user_input=user_input or "Hello, CORE!")
-            _active_runs[run_id] = state
-
+        await _persist(persist or [])
         try:
             # Get the CORE graph
             graph = get_core_graph().get_graph()
@@ -529,6 +670,9 @@ async def stream_run(
             logger.info(
                 f"[CORE STREAM] Sending final complete event, response: {(final_state.response or 'NONE')[:200]}"
             )
+            held = _confirmation_event(run_id, final_state)
+            if held:
+                yield f"data: {json.dumps(held)}\n\n"
             yield f"data: {json.dumps({'event': 'complete', 'status': 'success', 'response': final_state.response, 'timestamp': datetime.utcnow().isoformat()})}\n\n"
 
         except Exception as e:
@@ -538,6 +682,7 @@ async def stream_run(
                 "timestamp": datetime.utcnow().isoformat(),
             }
             yield f"data: {json.dumps(error_event)}\n\n"
+        await _persist(persist or [])
 
     return StreamingResponse(
         event_generator(),
@@ -550,11 +695,6 @@ async def stream_run(
     )
 
 
-# ======================
-# Helper Functions
-# ======================
-
-
 async def _stream_graph_execution(graph, state: COREState):
     """
     Execute the CORE graph and yield real-time progress events.
@@ -564,64 +704,69 @@ async def _stream_graph_execution(graph, state: COREState):
 
     try:
         logger.info(f"[CORE STREAM] Starting graph execution for run_id={state.run_id}")
-        # 1. Comprehension
-        yield {
-            "event": "node_start",
-            "node": "comprehension",
-            "message": NODE_MESSAGES["comprehension"]["start"],
-            "timestamp": datetime.utcnow().isoformat(),
-        }
+        # An approved re-run keeps its plan: go straight to the held steps.
+        resuming = state.resuming
 
-        state = await asyncio.to_thread(core_graph.comprehension_node, state)
-        nodes_executed.append("comprehension")
-
-        yield {
-            "event": "node_complete",
-            "node": "comprehension",
-            "message": NODE_MESSAGES["comprehension"]["complete"],
-            "timestamp": datetime.utcnow().isoformat(),
-        }
-
-        if state.intent:
-            yield {
-                "event": "intent_classified",
-                "intent_type": state.intent.type,
-                "confidence": state.intent.confidence,
-                "timestamp": datetime.utcnow().isoformat(),
-            }
-
-        # Route based on intent
-        if state.intent and state.intent.type in ["task", "question"]:
-            # 2. Orchestration
+        if not resuming:
+            # 1. Comprehension
             yield {
                 "event": "node_start",
-                "node": "orchestration",
-                "message": NODE_MESSAGES["orchestration"]["start"],
+                "node": "comprehension",
+                "message": NODE_MESSAGES["comprehension"]["start"],
                 "timestamp": datetime.utcnow().isoformat(),
             }
 
-            state = await asyncio.to_thread(core_graph.orchestration_node, state)
-            nodes_executed.append("orchestration")
+            state = await asyncio.to_thread(core_graph.comprehension_node, state)
+            nodes_executed.append("comprehension")
 
             yield {
                 "event": "node_complete",
-                "node": "orchestration",
-                "message": NODE_MESSAGES["orchestration"]["complete"],
+                "node": "comprehension",
+                "message": NODE_MESSAGES["comprehension"]["complete"],
                 "timestamp": datetime.utcnow().isoformat(),
             }
 
-            if state.plan:
-                plan_steps = [
-                    {"name": step.name, "description": step.description}
-                    for step in state.plan.steps
-                ]
+            if state.intent:
                 yield {
-                    "event": "plan_created",
-                    "goal": state.plan.goal,
-                    "steps_count": len(state.plan.steps),
-                    "steps": plan_steps,
+                    "event": "intent_classified",
+                    "intent_type": state.intent.type,
+                    "confidence": state.intent.confidence,
                     "timestamp": datetime.utcnow().isoformat(),
                 }
+
+        # Route based on intent
+        if resuming or (state.intent and state.intent.type in ["task", "question"]):
+            if not resuming:
+                # 2. Orchestration
+                yield {
+                    "event": "node_start",
+                    "node": "orchestration",
+                    "message": NODE_MESSAGES["orchestration"]["start"],
+                    "timestamp": datetime.utcnow().isoformat(),
+                }
+
+                state = await asyncio.to_thread(core_graph.orchestration_node, state)
+                nodes_executed.append("orchestration")
+
+                yield {
+                    "event": "node_complete",
+                    "node": "orchestration",
+                    "message": NODE_MESSAGES["orchestration"]["complete"],
+                    "timestamp": datetime.utcnow().isoformat(),
+                }
+
+                if state.plan:
+                    plan_steps = [
+                        {"name": step.name, "description": step.description}
+                        for step in state.plan.steps
+                    ]
+                    yield {
+                        "event": "plan_created",
+                        "goal": state.plan.goal,
+                        "steps_count": len(state.plan.steps),
+                        "steps": plan_steps,
+                        "timestamp": datetime.utcnow().isoformat(),
+                    }
 
             # 3. Reasoning
             yield {

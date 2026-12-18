@@ -1,7 +1,8 @@
-import { Component, OnDestroy } from '@angular/core';
+import { Component, ElementRef, OnDestroy, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
+import { Observable } from 'rxjs';
 import { AppConfigService } from '../services/config/app-config.service';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -15,7 +16,8 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatSelectModule } from '@angular/material/select';
 import { MatOptionModule } from '@angular/material/core';
-import { EngineService, StepResponse, StepStreamEvent, COREStreamEvent, COREState } from '../services/engine/engine.service';
+import { EngineService, StepResponse, StepStreamEvent, COREStreamEvent, COREState, ConfirmationRequiredEvent } from '../services/engine/engine.service';
+import { ApprovalCardComponent } from './approval-card.component';
 
 @Component({
   selector: 'app-engine-playground',
@@ -26,7 +28,8 @@ import { EngineService, StepResponse, StepStreamEvent, COREStreamEvent, COREStat
     CommonModule, FormsModule,
     MatButtonModule, MatCardModule, MatIconModule,
     MatFormFieldModule, MatInputModule, MatDividerModule,
-    MatProgressSpinnerModule, MatChipsModule, MatTooltipModule, MatExpansionModule, MatSelectModule, MatOptionModule
+    MatProgressSpinnerModule, MatChipsModule, MatTooltipModule, MatExpansionModule, MatSelectModule, MatOptionModule,
+    ApprovalCardComponent
   ]
 })
 export class EnginePlaygroundComponent implements OnDestroy {
@@ -80,6 +83,10 @@ export class EnginePlaygroundComponent implements OnDestroy {
   public currentCoreNode?: string;
   public coreStartTime?: number;
   public coreElapsedMs = 0;
+  /** Steps waiting for the user's answer. Never kept past the next run. */
+  public pendingApproval?: ConfirmationRequiredEvent;
+  public approvalStatus = '';
+  @ViewChild('approvalStatusEl') private _approvalStatusEl?: ElementRef<HTMLElement>;
   private _coreSub?: import('rxjs').Subscription;
 
   constructor(
@@ -264,26 +271,56 @@ export class EnginePlaygroundComponent implements OnDestroy {
       return;
     }
 
+    // Generate run ID and stream execution (backend creates state and runs the graph)
+    const runId = crypto.randomUUID();
+    this.approvalStatus = '';
+    this._followCoreRun(runId, this.engine.streamCoreExecution(runId, this.inputText));
+  }
+
+  /** The user approved the shown steps: run exactly those. */
+  public approveHeld(actionIds: string[]) {
+    const held = this.pendingApproval;
+    if (!held || this.coreRunning) {
+      return;
+    }
+    this._setApprovalStatus('Approved. Running the approved steps.');
+    this._followCoreRun(held.run_id, this.engine.approveHeldSteps(held.run_id, actionIds));
+  }
+
+  /** Nothing to undo: held steps never ran. */
+  public declineHeld() {
+    this.pendingApproval = undefined;
+    this._setApprovalStatus('Declined. The held steps did not run.');
+  }
+
+  /** The card is about to disappear, so move focus to what replaces it. */
+  private _setApprovalStatus(text: string) {
+    this.approvalStatus = text;
+    this._approvalStatusEl?.nativeElement.focus();
+  }
+
+  private _followCoreRun(runId: string, events$: Observable<COREStreamEvent>) {
     // Reset state
+    this.pendingApproval = undefined;
     this.coreRunning = true;
     this.coreEvents = [];
     this.coreState = undefined;
     this.currentCoreNode = 'Starting...';
     this.coreStartTime = performance.now();
     this.coreElapsedMs = 0;
-
-    // Generate run ID and stream execution
-    const runId = crypto.randomUUID();
     this.coreRunId = runId;
 
-    // Stream the execution (backend will create state and execute CORE graph)
-    this._coreSub = this.engine.streamCoreExecution(runId, this.inputText).subscribe({
+    this._coreSub = events$.subscribe({
       next: (event: COREStreamEvent) => {
         this.coreEvents.push(event);
         this.coreElapsedMs = performance.now() - (this.coreStartTime ?? performance.now());
 
         // Update current node based on event
-        if (event.event === 'node_start') {
+        if (event.event === 'start') {
+          this.coreRunId = event.run_id; // an approval continues as a new run
+        } else if (event.event === 'confirmation_required') {
+          this.pendingApproval = event;
+        } else if (event.event === 'node_start') {
           this.currentCoreNode = event.node;
         } else if (event.event === 'complete') {
           this.currentCoreNode = 'COMPLETE';
@@ -294,6 +331,15 @@ export class EnginePlaygroundComponent implements OnDestroy {
       complete: () => {
         this.coreRunning = false;
         this.coreElapsedMs = performance.now() - (this.coreStartTime ?? performance.now());
+        if (this.pendingApproval) {
+          this.approvalStatus = 'CORE needs your approval before it goes on.';
+        } else if (this.approvalStatus) {
+          const failed = this.coreEvents.some((e) =>
+            e.event === 'error' || (e.event === 'step_executed' && e.status === 'failure'));
+          this.approvalStatus = failed
+            ? 'The approved run finished, but a step failed. See the response.'
+            : 'The approved run has finished.';
+        }
 
         // Fetch final state
         if (this.coreRunId) {
@@ -311,6 +357,9 @@ export class EnginePlaygroundComponent implements OnDestroy {
         console.error('CORE execution stream error:', err);
         this.coreRunning = false;
         this.currentCoreNode = 'ERROR';
+        if (this.approvalStatus) {
+          this.approvalStatus = `The approved run did not finish: ${err?.message || String(err)}`;
+        }
         this.coreEvents.push({
           event: 'error',
           error: err?.message || String(err),
@@ -327,6 +376,9 @@ export class EnginePlaygroundComponent implements OnDestroy {
     if (this._coreSub) {
       this._coreSub.unsubscribe();
       this._coreSub = undefined;
+    }
+    if (this.coreRunning && this.approvalStatus) {
+      this.approvalStatus = 'Stopped. A step that had already started may still finish.';
     }
     this.coreRunning = false;
   }
@@ -392,6 +444,9 @@ export class EnginePlaygroundComponent implements OnDestroy {
       case 'evaluation_complete':
         return `📊 Evaluation: ${event.overall_status} (quality: ${(event.quality_score * 100).toFixed(0)}%, confidence: ${(event.confidence * 100).toFixed(0)}%)`;
 
+      case 'confirmation_required':
+        return `✋ Waiting for your approval: ${event.steps.map((s) => s.step_name || s.capability_id).join(', ')}`;
+
       case 'complete':
         return `🎉 Complete: ${event.response}`;
 
@@ -410,6 +465,8 @@ export class EnginePlaygroundComponent implements OnDestroy {
     this.coreState = undefined;
     this.currentCoreNode = undefined;
     this.coreRunId = undefined;
+    this.pendingApproval = undefined;
+    this.approvalStatus = '';
   }
 
   public copy(text: string) {

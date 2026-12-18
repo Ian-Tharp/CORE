@@ -1,0 +1,61 @@
+<section class="approval-card" aria-labelledby="approval-title">
+  <h4 id="approval-title">
+    <mat-icon aria-hidden="true">front_hand</mat-icon>
+    Approval needed
+  </h4>
+  <p>
+    CORE stopped before {{ request.steps.length === 1 ? 'this step' : 'these ' + request.steps.length + ' steps' }}.
+    Approving runs exactly what is shown here, once.
+  </p>
+
+  <ol>
+    @for (step of request.steps; track step.step_id) {
+      <li>
+        <p class="what">
+          <strong>{{ step.side_effect === 'write' ? 'Changes data' : 'Checkpoint' }}:</strong>&ngsp;
+          <code>{{ text(step.capability_id) }}</code>&ngsp;
+          @if (step.target) {
+            <span>on <code class="target">{{ text(step.target) }}</code></span>
+          }
+        </p>
+        @if (step.effect) {
+          <p>{{ step.effect }}.</p>
+        }
+        <p class="claim">The agent's description: {{ text(step.step_name) }}. {{ text(step.description) }}</p>
+        <dl>
+          @for (param of params(step); track param.key) {
+            <dt>{{ param.key }}</dt>
+            <dd>
+              <pre
+                [attr.tabindex]="param.long ? 0 : null"
+                [attr.role]="param.long ? 'group' : null"
+                [attr.aria-label]="param.long ? param.key + ', scrollable' : null"
+              >{{ param.value || '(empty)' }}</pre>
+              @if (param.long) {
+                <small>{{ param.lines }} {{ param.lines === 1 ? 'line' : 'lines' }}. Scroll to read all of it.</small>
+              }
+            </dd>
+          }
+        </dl>
+      </li>
+    }
+  </ol>
+
+  @if (request.waiting_steps.length > 0) {
+    <p>
+      Will continue after this: {{ text(request.waiting_steps.join(', ')) }}.
+      CORE asks again before any of them changes data.
+    </p>
+  }
+
+  <div class="approval-actions">
+    <button mat-raised-button color="primary" type="button" (click)="onApprove()">
+      <mat-icon aria-hidden="true">check</mat-icon>
+      Approve {{ request.steps.length === 1 ? 'this step' : request.steps.length + ' steps' }}
+    </button>
+    <button mat-stroked-button type="button" (click)="decline.emit()">
+      <mat-icon aria-hidden="true">close</mat-icon>
+      Decline
+    </button>
+  </div>
+</section>
