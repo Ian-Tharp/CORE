@@ -47,6 +47,7 @@ import re
 from typing import List, Dict, Any, Optional
 
 from app.models.agent_models import AgentConfig
+from app.models.core_state import PendingConfirmation
 from app.repository.agent_repository import get_agents_by_ids
 from app.repository.communication_repository import (
     list_messages,
@@ -417,6 +418,21 @@ class AgentResponseService:
             # LangGraph returns messages in format: {"messages": [...]}
             # Last message is the agent's response
             response_content = response["messages"][-1].text
+
+            # State what was held here: the model may claim that it ran.
+            held = sorted(
+                {
+                    msg.artifact.capability_id
+                    for msg in response["messages"]
+                    if isinstance(getattr(msg, "artifact", None), PendingConfirmation)
+                }
+            )
+            if held:
+                response_content = (
+                    f"{response_content}\n\nNot run, needs the owner's approval: "
+                    f"{', '.join(held)}. To let agents use a tool like this, add it "
+                    "to CORE_MCP_WRITE_ALLOWLIST."
+                )
 
             # Extract tool call metadata when present
             tools_used: list[dict[str, str]] = []

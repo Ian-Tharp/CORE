@@ -280,7 +280,9 @@ class AgentFactoryService:
 
         try:
             # 2. Get MCP tools for this agent
-            tools = await self._mcp_service.get_tools_for_agent(config.mcp_servers)
+            tools = await self._mcp_service.get_tools_for_agent(
+                config.mcp_servers, agent_id=config.agent_id
+            )
 
             logger.debug(f"Bound {len(tools)} tools to {agent_id}")
 
