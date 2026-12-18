@@ -58,8 +58,8 @@ rejected with 422, and in older records an unknown server is skipped and `config
 warning in the log.
 
 - **Built in** (names are reserved): `mcp-obsidian` (`OBSIDIAN_API_KEY`, `OBSIDIAN_VAULT_PATH`),
-  `memory`, and `filesystem` (`CORE_MCP_FILESYSTEM_DIR` is the directory it serves). Set the variables
-  in `backend/.env`.
+  `memory` (`MEMORY_FILE_PATH`, see [below](#keeping-agent-memories)), and `filesystem`
+  (`CORE_MCP_FILESYSTEM_DIR` is the directory it serves). Set the variables in `backend/.env`.
 - **Your own:** list them in the usual `.mcp.json` format, in the repository root, in `backend/` (use
   this one with Docker), or in the file that `CORE_MCP_CONFIG` names. The first file found is used.
   `type` is `stdio`, `http`, `sse` or `websocket`.
@@ -73,6 +73,29 @@ warning in the log.
 
 Every server in that file can be selected for an agent, so leave out the ones agents should not use.
 The file is git-ignored because it usually holds keys. Restart the backend after changing it.
+
+#### Keeping agent memories
+
+By default the `memory` server stores its graph next to its own code, inside the npx cache. Clearing
+that cache, updating the server or recreating the container can delete it. To keep it, choose a file
+in a directory that exists. With Docker, use the data volume:
+
+1. Stop agents from writing, then copy the existing graph, if there is one. Older versions call the
+   file `memory.json`; copy that one to the same new name.
+
+   ```bash
+   # Docker
+   docker compose exec core-backend sh -c \
+     'cp /root/.npm/_npx/*/node_modules/@modelcontextprotocol/server-memory/dist/memory.json* /app/data/'
+   # Without Docker: the same path below the directory that `npm config get cache` prints
+   ```
+
+2. If the copy is called `memory.json`, rename it to `memory.jsonl`.
+3. Set `MEMORY_FILE_PATH=/app/data/memory.jsonl` in `backend/.env` (an absolute path) and restart the
+   backend.
+
+Until you set it nothing moves. If you set it without copying, agents start with an empty graph; the
+old file stays where it was.
 
 ## Frontend (`agents-page/` + services)
 
