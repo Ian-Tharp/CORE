@@ -1,7 +1,7 @@
 """
 Memory Service
 
-Three-tier memory service using LangMem backed by Postgres + pgvector.
+Three-tier memory service backed by Postgres + pgvector.
 Integrates semantic, episodic, and procedural memory with the existing CORE architecture.
 """
 
@@ -11,7 +11,6 @@ from typing import List, Optional, Dict, Any, Union
 from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
-from langmem import create_memory_manager
 from langgraph.store.memory import InMemoryStore
 from pydantic import BaseModel
 
@@ -65,19 +64,18 @@ class Procedure(BaseModel):
 
 class MemoryService:
     """
-    Three-tier memory service using LangMem backed by Postgres + pgvector.
+    Three-tier memory service backed by Postgres + pgvector.
 
     Provides semantic, episodic, and procedural memory capabilities
     integrated with the existing CORE architecture.
     """
 
     def __init__(self):
-        self.langmem_manager = None
         self.store = None
         self._initialized = False
 
     async def initialize(self) -> None:
-        """Set up LangMem stores backed by our existing Postgres + pgvector."""
+        """Set up memory tables and embeddings."""
         try:
             # Initialize embedding service
             await embedding_service.initialize()
@@ -85,34 +83,9 @@ class MemoryService:
             # Ensure memory tables exist
             await ensure_memory_tables()
 
-            # Set up LangMem PostgreSQL store
-            pool = await get_db_pool()
-
-            # Create LangMem store — using InMemoryStore as the LangMem coordination layer.
-            # All persistent memory operations go through our custom pgvector repository,
-            # so this store is only used for LangMem's internal state management.
+            # All persistent memory operations go through our custom pgvector repository;
+            # this store only backs the health check's `langmem_store` field.
             self.store = InMemoryStore()
-
-            # Initialize LangMem memory manager (optional — not needed for core memory ops)
-            # LangMem is used for higher-level memory extraction; core store/search uses
-            # our custom pgvector repository + embedding service directly.
-            try:
-                self.langmem_manager = create_memory_manager(
-                    "ollama/llama3.2:3b",
-                    instructions="""
-                    Extract and organize information for the three-tier memory system:
-                    - Semantic: Facts and knowledge that are useful across agents
-                    - Episodic: Personal experiences and context for specific agents
-                    - Procedural: Step-by-step procedures and learned behaviors
-                    Focus on actionable information that improves future interactions.
-                    """,
-                )
-                logger.info("LangMem memory manager initialized")
-            except Exception as langmem_err:
-                logger.warning(
-                    f"LangMem manager initialization failed (non-fatal): {langmem_err}"
-                )
-                self.langmem_manager = None
 
             self._initialized = True
             logger.info("MemoryService initialized successfully")
