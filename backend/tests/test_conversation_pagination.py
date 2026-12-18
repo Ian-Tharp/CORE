@@ -161,10 +161,12 @@ class TestConversationsEndpointPagination:
     def _make_app(self):
         from fastapi import FastAPI
         from fastapi.testclient import TestClient
+        from app.auth import require_api_key
         from app.controllers.conversations import router
 
         app = FastAPI()
         app.include_router(router)
+        app.dependency_overrides[require_api_key] = lambda: "test"
         return TestClient(app)
 
     def test_response_includes_pagination_keys(self):

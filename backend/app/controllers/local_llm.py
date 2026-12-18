@@ -4,8 +4,9 @@ import logging
 from typing import Any, Dict, List, Optional
 
 import httpx
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
+from app.auth import require_api_key
 from app.dependencies import (
     _get_ollama_base_url,
     get_local_provider,
@@ -91,7 +92,9 @@ async def list_models() -> Dict[str, Any]:
 
 
 @router.post("/pull")
-async def pull_model(payload: Dict[str, str]) -> Dict[str, Any]:
+async def pull_model(
+    payload: Dict[str, str], api_key: str = Depends(require_api_key)
+) -> Dict[str, Any]:
     """Trigger a model pull by name (e.g., "llama3.2:latest").
 
     Returns a simple acknowledgement; callers may poll `/models` to see when it

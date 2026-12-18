@@ -5,6 +5,9 @@ from unittest.mock import patch
 
 import httpx
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from app.core.tools.dispatcher import (
     DatabaseTool,
@@ -130,3 +133,54 @@ def test_database_tool_is_limited_to_documented_endpoints(method, endpoint):
         )
     assert out["status"] == "error"
     client.assert_not_called()
+
+
+# --- HTTP and WebSocket surface ----------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "method,path",
+    [
+        ("GET", "/conversations/"),
+        ("GET", "/conversations/some-id"),
+        ("POST", "/conversations/"),
+        ("PATCH", "/conversations/some-id"),
+        ("DELETE", "/health/history/prune"),
+        ("POST", "/local-llm/pull"),
+    ],
+)
+def test_endpoint_requires_api_key(monkeypatch, method, path):
+    from app.controllers import conversations, health, local_llm
+
+    monkeypatch.delenv("CORE_AUTH_DISABLED", raising=False)
+    app = FastAPI()
+    for module in (conversations, health, local_llm):
+        app.include_router(module.router)
+    client = TestClient(app, raise_server_exceptions=False)
+    assert client.request(method, path, json={}).status_code == 401
+
+
+@pytest.mark.parametrize("path", ["/ws/audit", "/ws/agent/audit"])
+def test_websocket_checks_browser_origin(path):
+    from app.main import app
+
+    client = TestClient(app)
+    with pytest.raises(WebSocketDisconnect) as exc:
+        with client.websocket_connect(path, headers={"origin": "https://evil.test"}):
+            pass
+    assert exc.value.code == 1008
+
+    for headers in ({}, {"origin": "http://localhost:4200"}):
+        with client.websocket_connect(path, headers=headers) as ws:
+            assert ws.receive_json()["type"] in ("connection", "connected")
+
+
+def test_json_body_requires_json_content_type(monkeypatch):
+    """Without this a web page can send JSON cross-origin with no CORS preflight."""
+    from app.controllers.admin import router
+
+    monkeypatch.setenv("CORE_AUTH_DISABLED", "true")
+    app = FastAPI()
+    app.include_router(router)
+    resp = TestClient(app).post("/admin/keys", content=b'{"name": "x"}')
+    assert resp.status_code == 422
