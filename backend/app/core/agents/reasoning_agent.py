@@ -147,6 +147,7 @@ class ReasoningAgent:
         refusal_latch: Optional[RefusalLatch] = None,
         action_guard: Optional[ActionGuard] = None,
         prior_results: Optional[List[StepResult]] = None,
+        resume_steps: Optional[Set[str]] = None,
     ) -> List[StepResult]:
         """
         Execute the plan respecting dependency ordering.
@@ -168,21 +169,27 @@ class ReasoningAgent:
             prior_results: Results from earlier passes of this run. Used on a
                 retry so the retried step's dependencies are checked, and so
                 its dependency-blocked dependents can resume.
+            resume_steps: Run only these steps (an approved re-run), checking
+                their dependencies against ``prior_results``.
 
         Returns:
             List of StepResult objects in plan order (skipped steps included).
             On a retry: the retried step plus any dependents it resumed.
+            On an approved re-run: the resumed steps.
         """
         guard = action_guard if action_guard is not None else ActionGuard(confirm=False)
         plan_ids = {s.id for s in plan.steps}
 
-        if start_from_step:
-            if start_from_step not in plan_ids:
-                return []
+        if start_from_step or resume_steps is not None:
             prior = {r.step_id: r for r in (prior_results or [])}
-            rerun = {start_from_step} | self._resumable_dependents(
-                plan.steps, start_from_step, prior
-            )
+            if resume_steps is not None:
+                rerun = set(resume_steps)
+            elif start_from_step not in plan_ids:
+                return []
+            else:
+                rerun = {start_from_step} | self._resumable_dependents(
+                    plan.steps, start_from_step, prior
+                )
             subset = [s for s in plan.steps if s.id in rerun]
             for step in subset:
                 step.status = "pending"

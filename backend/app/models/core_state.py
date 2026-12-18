@@ -146,8 +146,9 @@ class PendingConfirmation(BaseModel):
 
     Held because its capability changes something (``side_effect="write"``)
     or because the plan marked it ``requires_hitl``. It was never dispatched.
-    The user approves it by re-sending the request with the capability id in
-    ``config["approved_capabilities"]`` (a new run).
+    The user approves it with ``POST /engine/runs/{run_id}/approve`` (runs this
+    exact action), or by re-sending the request with the capability id in
+    ``config["approved_capabilities"]`` (a new run with a new plan).
     """
 
     step_id: str
@@ -158,6 +159,11 @@ class PendingConfirmation(BaseModel):
     reason: Literal["write", "requires_hitl"]
     # Short human-readable target (path, url or endpoint), for the response.
     target: str = ""
+    # Digest of the exact tool and params held. Approving this id approves this
+    # action only; see action_guard.action_id.
+    action_id: str = ""
+    # What the capability does, from the registry (never model-supplied text).
+    effect: str = ""
 
 
 class ConversationMessage(BaseModel):
@@ -217,6 +223,10 @@ class COREState(BaseModel):
     # Confirm tier: write (and requires_hitl) steps held for the user's
     # go-ahead instead of being dispatched. See app/core/agents/action_guard.py.
     pending_confirmations: List[PendingConfirmation] = Field(default_factory=list)
+    # Approval links a held run to the run that carried out its approved steps.
+    # ``resumed_by`` being set means the approval has been used.
+    resumed_from: Optional[str] = None
+    resumed_by: Optional[str] = None
 
     # Claim verification: action claims in LLM step outputs checked against the
     # dispatched tool-call trace. See app/evaluation/claims.py.
@@ -275,6 +285,11 @@ class COREState(BaseModel):
         """Add a warning message."""
         self.warnings.append(warning)
         self.updated_at = datetime.utcnow()
+
+    @property
+    def resuming(self) -> bool:
+        """True until an approved re-run has carried out the held steps."""
+        return self.resumed_from is not None and self.eval_result is None
 
     def get_step(self, step_id: str) -> Optional[PlanStep]:
         """Get a plan step by ID."""

@@ -385,16 +385,26 @@ class COREGraph:
                     confirm_writes_enabled,
                 )
 
+                awaiting = {p.step_id for p in state.pending_confirmations} | {
+                    b.step_id
+                    for b in state.blocked_actions
+                    if b.kind == "awaiting_confirmation"
+                }
+                # An approved re-run carries out exactly the steps that waited.
+                # Everything else in the plan keeps its earlier result.
+                resume_steps = awaiting if state.resuming else None
+                partial = bool(start_step_id) or resume_steps is not None
+
                 guard = ActionGuard(
                     registry=self.registry,
                     approved=state.config.get("approved_capabilities") or (),
                     confirm=confirm_writes_enabled(),
-                    awaiting=[p.step_id for p in state.pending_confirmations]
-                    + [
-                        b.step_id
-                        for b in state.blocked_actions
-                        if b.kind == "awaiting_confirmation"
-                    ],
+                    awaiting=() if resume_steps is not None else awaiting,
+                    approved_actions=(
+                        state.config["approved_actions"] or ()
+                        if "approved_actions" in state.config
+                        else None
+                    ),
                 )
 
                 # Execute the plan
@@ -404,14 +414,15 @@ class COREGraph:
                     enable_tools=state.config.get("enable_tools", True),
                     refusal_latch=latch,
                     action_guard=guard,
-                    prior_results=list(state.step_results) if start_step_id else None,
+                    prior_results=list(state.step_results) if partial else None,
+                    resume_steps=resume_steps,
                 )
 
-                # A retry replaces the results (and block records) of every
-                # step it re-ran: the retried step and any resumed dependents.
+                # A retry or approved re-run replaces the results (and block
+                # records) of every step it ran, resumed dependents included.
                 rerun = {r.step_id for r in results}
-                if start_step_id:
-                    rerun.add(start_step_id)
+                if partial:
+                    rerun |= {start_step_id} if start_step_id else resume_steps
                     state.blocked_actions = [
                         b for b in state.blocked_actions if b.step_id not in rerun
                     ]
@@ -442,7 +453,7 @@ class COREGraph:
                 span.set_attribute("dependency.blocked", len(guard.blocked))
 
                 # Update state with results
-                if start_step_id:
+                if partial:
                     order = {s.id: i for i, s in enumerate(state.plan.steps)}
                     kept = [r for r in state.step_results if r.step_id not in rerun]
                     state.step_results = sorted(
@@ -605,9 +616,8 @@ class COREGraph:
             )
         caps = sorted({p.capability_id for p in held})
         lines.append(
-            "To go ahead, send the request again with approval for: "
-            + ", ".join(caps)
-            + "."
+            "To go ahead, approve the held step(s), or send the request again "
+            "with approval for: " + ", ".join(caps) + "."
         )
         return lines
 
