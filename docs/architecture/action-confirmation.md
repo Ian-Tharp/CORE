@@ -1,6 +1,6 @@
 # Side-effect tiers: confirm writes, latch on failed dependencies
 
-**Status:** Implemented (default on) · **Date:** 2026-11-04
+**Status:** Implemented (default on) · **Date:** 2026-11-04 · approval flow added 2026-12-17
 **Related:** [`abstention-guard.md`](abstention-guard.md) (refusal latch, claim verification),
 [`comprehension-grounded-gate.md`](comprehension-grounded-gate.md) (capability registry),
 [`../evaluation_spec.md`](../evaluation_spec.md).
@@ -45,18 +45,62 @@ Code: `backend/app/core/agents/action_guard.py` (`ActionGuard`), `side_effect_fo
   re-planning could route around the user.
 - **Response.** "I need your go-ahead before changing anything", the held steps with their
   targets, the steps that waited on them, and which capability ids to approve.
-- **How the user approves.** By sending the request again (a new run) with
-  `config["approved_capabilities"]`, a list of capability ids such as
-  `["file_operations.write"]`, or `["*"]` for everything. `POST /engine/run` passes `config`
-  through. Approval is per capability id, not per step: step ids are regenerated with each plan.
+- **How the user approves.** In the UI, on the approval card (see
+  [Approving what was shown](#approving-what-was-shown)). API callers can use the same endpoint,
+  or send the request again with approvals in `config`.
 - **Plan reporting.** After grounding, `orchestration_node` sets `requires_hitl=True` on every
   write step (`mark_confirmation_steps`), so the plan and its cost estimate show the checkpoints.
   The guard holds write steps whether or not the flag is set.
 - **Switch.** `CORE_CONFIRM_WRITES=0` turns the confirm tier off, including the
   `requires_hitl` holds (for ablation runs).
 
-**Trust boundary.** `approved_capabilities` comes from the caller of the run API. Anyone who can
-start a run can pre-approve writes, so the UI should only send it after the user has said yes.
+**Trust boundary.** Approvals come from the caller of the run API. Anyone who can start a run
+(role `agent`) can approve writes, so a client must only send one after the user has said yes.
+
+### Approving what was shown
+
+A new run makes a new plan. Approving a capability for it would let the new plan write a different
+file, or different content, from what the user saw. So approval is tied to the held action:
+
+- **`action_id`.** Each `PendingConfirmation` carries a SHA-256 of the step's tool and full params
+  (`action_guard.action_id`).
+- **`POST /engine/runs/{run_id}/approve`** with `{"approved_actions": ["<action_id>", ...]}` starts
+  a new run that *keeps the held run's plan and results*. There is no second comprehension or
+  planning. Only the steps that waited are run; earlier steps are not repeated. The guard recomputes
+  each `action_id` before dispatch and holds anything that does not match.
+- **Waiting steps are not covered.** A write that depended on an approved write was not shown as
+  held, so it is held in turn and gets its own card.
+- **Once only.** `resumed_by` on the held run and `resumed_from` on the new one link the two. A
+  second approval, an unfinished run, or an `action_id` that is not pending returns 409; an unknown
+  run 404. Both runs are saved. `"*"` is not accepted.
+
+| | Sends | Plan | What may run |
+|---|---|---|---|
+| Approve endpoint (the UI) | `approved_actions` | the one shown | exactly the shown actions |
+| `config.approved_capabilities` only | capability ids or `"*"` | new | **anything** the new plan does with them |
+| `config` with both lists | ids and `approved_actions` | new | the capabilities, limited to those exact actions |
+
+Capability-only approval works as before. Once `approved_actions` is in `config` it can only narrow:
+an empty list or `null` approves nothing.
+
+**What clients receive.** Both streaming endpoints send `confirmation_required` just before their
+last event (`complete` or `result`), and `POST /engine/run` returns `pending_confirmations`:
+
+```json
+{"event": "confirmation_required", "run_id": "...", "waiting_steps": ["Read it back"],
+ "steps": [{"capability_id": "file_operations.write", "side_effect": "write", "reason": "write",
+            "target": "config.yaml", "effect": "Write or create a file in the workspace, ...",
+            "params": {"action": "write", "path": "config.yaml", "content": "..."},
+            "step_name": "...", "description": "...", "action_id": "9f2c..."}]}
+```
+
+`effect` is registry text. `step_name`, `description`, `target` and `params` come from the model:
+show them as plain text, in full.
+
+**The card** (`approval-card.component.ts`, in the engine playground) shows all params, makes
+control and bidirectional characters visible, and never approves by itself. Decline sends nothing:
+the steps never ran. Chat (`/chat/stream`) and the per-step `/core/*` endpoints only produce text and
+dispatch no tools, so they have nothing to hold.
 
 ## Part 2: dependency latch
 
@@ -96,6 +140,10 @@ There is no switch: running a step without its prerequisite is never the intende
 - `requires_hitl` comes from the planner LLM. A planner that sets it on every step holds every
   dispatchable step; the user can approve with `["*"]`.
 - Approval lasts one run. Nothing remembers it across turns, so each request that writes needs
-  its own `approved_capabilities`.
-- The streaming endpoint does not emit a dedicated "confirmation needed" event yet; the UI sees
-  it in the final response and in `pending_confirmations` on the run state.
+  its own approval. Streaming a stored run again drops the approval it was run with.
+- The approval fixes the call, not the world: if the target file changed after the card was shown,
+  the approved write still replaces it.
+- Runs started by `GET /engine/runs/{run_id}/stream` (the UI) are kept in memory until approved. After
+  a backend restart the approval returns 404 and the request has to be sent again.
+- The tier covers the engine's plan steps. Agents that call MCP tools through the agent factory do
+  not go through `ActionGuard`.

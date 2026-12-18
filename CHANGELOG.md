@@ -3,6 +3,24 @@
 
 ---
 
+## Session: December 17, 2026 — Approving held writes
+
+### Approval card and `POST /engine/runs/{run_id}/approve`
+Steps held by the confirm tier can now be approved or declined in the engine playground. The card
+shows each step's tool, target, effect and full params. Approving carries out the held plan, so what
+runs is exactly what was shown, once; the next write asks again. Streaming endpoints send a
+`confirmation_required` event and `POST /engine/run` returns `pending_confirmations`. Callers that
+send only `config["approved_capabilities"]` are unaffected; adding `config["approved_actions"]`
+limits them to exact actions. See `docs/architecture/action-confirmation.md`.
+**Status:** ✅ Complete
+
+### Engine stream reader
+The UI no longer loses engine events that arrive split over several network reads (likely with large
+events), and Stop now ends the request instead of only ignoring it.
+**Status:** ✅ Complete
+
+---
+
 ## Session: November 4, 2026 — Side effects that matter
 
 ### Confirm tier for writes
