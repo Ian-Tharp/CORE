@@ -413,14 +413,28 @@ class TestComplete:
         for provider in ModelProvider:
             self.router._clients[provider] = failing_client
 
-        # Use an empty fallback chain to avoid recursive retries
-        self.router.fallback_chain = []
+        with pytest.raises(Exception, match="all down"):
+            await self.router.complete(
+                "gpt-oss:20b",
+                [{"role": "user", "content": "test"}],
+            )
+
+    @pytest.mark.asyncio
+    async def test_complete_fallback_does_not_cycle(self):
+        """A failing fallback chain must exhaust instead of ping-ponging."""
+        failing_client = AsyncMock()
+        failing_client.chat.completions.create = AsyncMock(
+            side_effect=Exception("all down")
+        )
+        for provider in ModelProvider:
+            self.router._clients[provider] = failing_client
 
         with pytest.raises(Exception, match="all down"):
             await self.router.complete(
                 "gpt-oss:20b",
                 [{"role": "user", "content": "test"}],
             )
+        assert failing_client.chat.completions.create.await_count == 3
 
 
 # ---------------------------------------------------------------------------

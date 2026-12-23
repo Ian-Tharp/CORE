@@ -275,7 +275,7 @@ class TestEmbedTextsBatch:
         client = AsyncMock()
         client.__aenter__ = AsyncMock(return_value=client)
         client.__aexit__ = AsyncMock(return_value=False)
-        client.post = AsyncMock(side_effect=ConnectionError("timeout"))
+        client.post = AsyncMock(side_effect=TimeoutError("timeout"))
 
         with patch(
             "app.services.ollama_embeddings.httpx.AsyncClient", return_value=client
@@ -290,6 +290,28 @@ class TestEmbedTextsBatch:
 
         fallback_spy.assert_called_once()
         assert result == fallback_vecs
+
+    @pytest.mark.asyncio
+    async def test_connect_error_does_not_fall_back_to_sequential(self):
+        """A refused embedding host must fail immediately instead of retrying sequential."""
+        client = AsyncMock()
+        client.__aenter__ = AsyncMock(return_value=client)
+        client.__aexit__ = AsyncMock(return_value=False)
+        client.post = AsyncMock(side_effect=httpx.ConnectError("refused"))
+
+        with patch(
+            "app.services.ollama_embeddings.httpx.AsyncClient", return_value=client
+        ), patch(
+            "app.services.ollama_embeddings._get_ollama_base_url",
+            return_value="http://localhost:11434",
+        ), patch(
+            "app.services.ollama_embeddings.embed_texts_via_ollama",
+            new=AsyncMock(return_value=([[0.1]], 1)),
+        ) as fallback_spy:
+            with pytest.raises(httpx.ConnectError):
+                await embed_texts_batch(model="m", texts=["text"])
+
+        fallback_spy.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_count_mismatch_falls_back_to_sequential(self):
@@ -318,3 +340,27 @@ class TestEmbedTextsBatch:
         # Fallback must be invoked when batch returns wrong count
         fallback_spy.assert_called_once()
         assert result == fallback_vecs
+
+    @pytest.mark.asyncio
+    async def test_lmstudio_embeddings_disable_retries(self):
+        """LM Studio embedding calls must not retry a refused connection."""
+        embed_client = MagicMock()
+        embed_client.embeddings.create = AsyncMock(
+            return_value=MagicMock(data=[MagicMock(embedding=[0.1, 0.2])])
+        )
+        base_client = MagicMock()
+        base_client.with_options.return_value = embed_client
+
+        with patch(
+            "app.services.ollama_embeddings.get_local_provider",
+            return_value="lmstudio",
+        ), patch(
+            "app.services.ollama_embeddings.get_ollama_client",
+            return_value=base_client,
+        ):
+            result, dims = await embed_texts_batch(model="nomic", texts=["hello"])
+
+        base_client.with_options.assert_called_once_with(max_retries=0)
+        embed_client.embeddings.create.assert_awaited_once()
+        assert result == [[0.1, 0.2]]
+        assert dims == 2

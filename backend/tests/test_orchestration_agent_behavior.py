@@ -143,6 +143,17 @@ class TestPromptContext:
         _, client = _run('{"steps": []}', intent=intent)
         assert "Tools needed: None" in _user_message(client)
 
+    def test_retrieved_context_is_injected_into_the_plan_prompt(self):
+        intent = UserIntent(
+            type="task",
+            description="ground the plan",
+            confidence=0.9,
+            context_retrieved="HIT: selected-source.md",
+        )
+        _, client = _run('{"steps": []}', intent=intent)
+        assert "Retrieved context:" in _user_message(client)
+        assert "HIT: selected-source.md" in _user_message(client)
+
     def test_feedback_without_previous_plan_is_not_injected(self):
         _, client = _run('{"steps": []}', evaluation_feedback="IGNORED_FEEDBACK")
         assert "IGNORED_FEEDBACK" not in _user_message(client)

@@ -2,10 +2,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { of, Subject } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 
 import { EnginePlaygroundComponent } from './engine-playground.component';
 import { COREStreamEvent, EngineService } from '../services/engine/engine.service';
+import { COREState } from '../core/api.types';
 import { heldEvent } from './approval-card.component.spec';
 
 const at = '2026-01-01T00:00:00';
@@ -132,5 +133,255 @@ describe('EnginePlaygroundComponent approvals', () => {
     fixture.detectChanges();
     expect(card()).toBeNull();
     expect(status().textContent).toBe('');
+  });
+});
+
+describe('EnginePlaygroundComponent', () => {
+  let component: EnginePlaygroundComponent;
+  let fixture: ComponentFixture<EnginePlaygroundComponent>;
+  const engineMock = {
+    grantHitl: jest.fn().mockReturnValue(of({ run_id: 'run-1', hitl_grants: ['hold-1'] })),
+    resumeRun: jest.fn().mockReturnValue(of({ run_id: 'run-1', loop: 'Phase: conversation', response: 'resumed' })),
+    pauseRun: jest.fn().mockReturnValue(of({ run_id: 'run-1', paused: true, loop: 'Paused' })),
+    abortRun: jest.fn().mockReturnValue(of({ run_id: 'run-1', aborted: true, loop: 'Aborted' })),
+    steerRun: jest.fn().mockReturnValue(of({ run_id: 'run-1', steer_notes: ['slow down'] })),
+    getRunState: jest.fn(),
+    streamCoreExecution: jest.fn(),
+    comprehensionStream: jest.fn(),
+    orchestrationStream: jest.fn(),
+    reasoningStream: jest.fn(),
+    evaluationStream: jest.fn()
+  };
+
+  beforeEach(async () => {
+    engineMock.grantHitl.mockClear();
+    engineMock.resumeRun.mockClear();
+    engineMock.pauseRun.mockClear();
+    engineMock.abortRun.mockClear();
+    engineMock.steerRun.mockClear();
+    engineMock.getRunState.mockClear();
+    engineMock.grantHitl.mockReturnValue(of({ run_id: 'run-1', hitl_grants: ['hold-1'] }));
+    engineMock.resumeRun.mockReturnValue(of({ run_id: 'run-1', loop: 'Phase: conversation', response: 'resumed' }));
+    engineMock.pauseRun.mockReturnValue(of({ run_id: 'run-1', paused: true, loop: 'Paused' }));
+    engineMock.abortRun.mockReturnValue(of({ run_id: 'run-1', aborted: true, loop: 'Aborted' }));
+    engineMock.steerRun.mockReturnValue(of({ run_id: 'run-1', steer_notes: ['slow down'] }));
+    engineMock.streamCoreExecution.mockReturnValue(of({ event: 'complete', timestamp: '2026-12-19T20:00:00Z' }));
+    engineMock.comprehensionStream.mockReturnValue(of({ type: 'chunk', text: 'ok' }));
+    engineMock.orchestrationStream.mockReturnValue(of({ type: 'chunk', text: 'ok' }));
+    engineMock.reasoningStream.mockReturnValue(of({ type: 'chunk', text: 'ok' }));
+    engineMock.evaluationStream.mockReturnValue(of({ type: 'chunk', text: 'ok' }));
+    engineMock.getRunState.mockReturnValue(
+      of({
+        run_id: 'run-1',
+        user_input: 'write',
+        step_results: [],
+        current_node: 'conversation',
+        execution_history: [],
+        errors: [],
+        warnings: [],
+        started_at: '2026-12-19T20:00:00Z',
+        loop: 'Phase: conversation'
+      } as COREState)
+    );
+    await TestBed.configureTestingModule({
+      imports: [EnginePlaygroundComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAnimations(),
+        { provide: EngineService, useValue: engineMock }
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(EnginePlaygroundComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('collects held HITL step ids from the run state', () => {
+    component.coreState = {
+      run_id: 'run-1',
+      user_input: 'write',
+      step_results: [
+        {
+          step_id: 'hold-1',
+          status: 'failure',
+          outputs: {},
+          artifacts: [],
+          logs: [],
+          error: 'awaiting_hitl',
+          attempt: 1,
+          duration_seconds: 0
+        }
+      ],
+      current_node: 'evaluation',
+      execution_history: [],
+      errors: [],
+      warnings: [],
+      started_at: '2026-12-19T20:00:00Z'
+    };
+    expect(component.heldStepIds).toEqual(['hold-1']);
+  });
+
+  it('grants and resumes held playground steps', () => {
+    component.coreRunId = 'run-1';
+    component.coreState = {
+      run_id: 'run-1',
+      user_input: 'write',
+      step_results: [
+        {
+          step_id: 'hold-1',
+          status: 'failure',
+          outputs: {},
+          artifacts: [],
+          logs: [],
+          error: 'awaiting_hitl',
+          attempt: 1,
+          duration_seconds: 0
+        }
+      ],
+      current_node: 'evaluation',
+      execution_history: [],
+      errors: [],
+      warnings: [],
+      started_at: '2026-12-19T20:00:00Z'
+    };
+
+    component.approveHeldSteps();
+
+    expect(engineMock.grantHitl).toHaveBeenCalledWith('run-1', ['hold-1']);
+    expect(engineMock.resumeRun).toHaveBeenCalledWith('run-1');
+    expect(engineMock.getRunState).toHaveBeenCalledWith('run-1');
+  });
+
+  it('pauses, steers, and aborts the active playground run', () => {
+    component.coreRunId = 'run-1';
+    component.pauseActiveRun();
+    expect(engineMock.pauseRun).toHaveBeenCalledWith('run-1');
+    expect(component.loopSentence).toBe('Paused');
+
+    component.steerText = 'slow down';
+    component.steerActiveRun();
+    expect(engineMock.steerRun).toHaveBeenCalledWith('run-1', 'slow down');
+
+    component.abortActiveRun();
+    expect(engineMock.abortRun).toHaveBeenCalledWith('run-1');
+    expect(component.loopSentence).toBe('Aborted');
+  });
+
+  it('resumes a paused playground run', () => {
+    component.coreRunId = 'run-1';
+    component.loopSentence = 'Paused';
+
+    component.resumeActiveRun();
+
+    expect(engineMock.resumeRun).toHaveBeenCalledWith('run-1');
+    expect(component.loopSentence).toBe('Phase: conversation');
+    expect(engineMock.getRunState).toHaveBeenCalledWith('run-1');
+  });
+
+  it('surfaces an honest sentence when playground approval fails', () => {
+    component.coreRunId = 'run-1';
+    component.coreState = {
+      run_id: 'run-1',
+      user_input: 'write',
+      step_results: [
+        {
+          step_id: 'hold-1',
+          status: 'failure',
+          outputs: {},
+          artifacts: [],
+          logs: [],
+          error: 'awaiting_hitl',
+          attempt: 1,
+          duration_seconds: 0
+        }
+      ],
+      current_node: 'evaluation',
+      execution_history: [],
+      errors: [],
+      warnings: [],
+      started_at: '2026-12-19T20:00:00Z'
+    };
+    component.loopSentence = 'Waiting: approve hold-1';
+    engineMock.grantHitl.mockReturnValue(throwError(() => new Error('grant failed')));
+
+    component.approveHeldSteps();
+
+    expect(engineMock.grantHitl).toHaveBeenCalledWith('run-1', ['hold-1']);
+    expect(engineMock.resumeRun).not.toHaveBeenCalled();
+    expect(component.loopSentence).toBe('Could not approve the held playground steps.');
+  });
+
+  it('surfaces an honest sentence when the playground stream fails', () => {
+    component.inputText = 'write a plan';
+    engineMock.streamCoreExecution.mockReturnValue(throwError(() => new Error('stream failed')));
+    Object.defineProperty(crypto, 'randomUUID', {
+      configurable: true,
+      value: () => 'run-fail'
+    });
+
+    component.runFullCORE();
+
+    expect(engineMock.streamCoreExecution).toHaveBeenCalled();
+    expect(component.loopSentence).toBe('Could not continue the playground run.');
+    expect(component.coreRunning).toBe(false);
+    expect(component.currentCoreNode).toBe('ERROR');
+  });
+
+  it('surfaces an honest sentence when playground run-state refresh fails', () => {
+    component.coreRunId = 'run-1';
+    component.loopSentence = 'Paused';
+    engineMock.getRunState.mockReturnValue(throwError(() => new Error('missing run')));
+
+    component.resumeActiveRun();
+
+    expect(engineMock.getRunState).toHaveBeenCalledWith('run-1');
+    expect(component.loopSentence).toBe('Could not refresh the playground run.');
+  });
+
+  it('surfaces an honest sentence when playground loop keys fail', () => {
+    component.coreRunId = 'run-1';
+    component.loopSentence = 'Paused';
+    component.steerText = 'slow down';
+    engineMock.pauseRun.mockReturnValue(throwError(() => new Error('pause failed')));
+    engineMock.resumeRun.mockReturnValue(throwError(() => new Error('resume failed')));
+    engineMock.abortRun.mockReturnValue(throwError(() => new Error('abort failed')));
+    engineMock.steerRun.mockReturnValue(throwError(() => new Error('steer failed')));
+
+    component.pauseActiveRun();
+    expect(component.loopSentence).toBe('Could not pause the playground run.');
+
+    component.loopSentence = 'Paused';
+    component.resumeActiveRun();
+    expect(component.loopSentence).toBe('Could not resume the playground run.');
+    expect(component.runPaused).toBe(true);
+    fixture.detectChanges();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[aria-label="Resume the playground run"]')
+    ).toBeTruthy();
+
+    component.steerActiveRun();
+    expect(component.loopSentence).toBe('Could not steer the playground run.');
+
+    component.abortActiveRun();
+    expect(component.loopSentence).toBe('Could not abort the playground run.');
+    expect(component.runPaused).toBe(true);
+  });
+
+  it('surfaces an honest sentence when a playground stage stream fails', () => {
+    component.inputText = 'write a plan';
+    engineMock.comprehensionStream.mockReturnValue(throwError(() => new Error('stage failed')));
+    Object.defineProperty(crypto, 'randomUUID', {
+      configurable: true,
+      value: () => 'run-stage-fail'
+    });
+
+    component.runComprehension();
+
+    expect(engineMock.comprehensionStream).toHaveBeenCalled();
+    expect(component.loopSentence).toBe('Could not continue the playground comprehension step.');
+    expect(component.stepBusy['Comprehension']).toBe(false);
+    expect(component.activeStepIndex).toBe(0);
   });
 });

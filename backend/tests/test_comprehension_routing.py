@@ -45,3 +45,13 @@ def test_missing_gate_falls_back_to_intent_type():
     # silently block. The gate only *blocks* on an explicit clarify/refuse.
     assert route_after_comprehension(_intent("task"), None) == "orchestration"
     assert route_after_comprehension(_intent("conversation"), None) == "conversation"
+
+
+def test_catalyst_mode_routes_to_catalyst():
+    assert (
+        route_after_comprehension(_intent("task"), "proceed", "catalyst") == "catalyst"
+    )
+
+
+def test_council_mode_routes_to_council():
+    assert route_after_comprehension(_intent("task"), "proceed", "council") == "council"

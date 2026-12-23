@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { Subject } from 'rxjs';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
+import { Subject, of } from 'rxjs';
 
 import {
   CognitionStore,
@@ -357,7 +359,11 @@ describe('CognitionStore', () => {
     };
 
     TestBed.configureTestingModule({
-      providers: [CognitionStore, { provide: WebSocketService, useValue: ws }]
+      providers: [
+        CognitionStore,
+        provideHttpClient(),
+        { provide: WebSocketService, useValue: ws }
+      ]
     });
 
     store = TestBed.inject(CognitionStore);
@@ -380,6 +386,19 @@ describe('CognitionStore', () => {
     store.start();
     store.start();
     expect(ws.connect).toHaveBeenCalledTimes(1);
+  });
+
+  it('backfills agents from the REST snapshot on start', async () => {
+    const http = TestBed.inject(HttpClient);
+    jest.spyOn(http, 'get').mockReturnValue(of({
+      events: [agent('comprehension-agent', 'complete', { action: 'comprehension_complete' })]
+    }));
+
+    store.start();
+    await Promise.resolve();
+
+    expect(http.get).toHaveBeenCalled();
+    expect(store.agentActivity().get('comprehension-agent')?.status).toBe('complete');
   });
 
   it('derives feedStatus from the transport connection status', () => {

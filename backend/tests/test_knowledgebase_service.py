@@ -321,6 +321,17 @@ class TestRetrieveContext:
         assert result == {"chunks": [], "doc_ids": []}
 
     @pytest.mark.asyncio
+    async def test_embedding_exception_returns_empty(self):
+        """A down embedder must not raise out of retrieval."""
+        with patch(
+            "app.services.knowledgebase_service._embed_texts_local",
+            new=AsyncMock(side_effect=ConnectionError("embeddings down")),
+        ):
+            result = await retrieve_context(query="q", mode="all")
+
+        assert result == {"chunks": [], "doc_ids": []}
+
+    @pytest.mark.asyncio
     async def test_file_mode_passes_file_id_filter(self):
         """
         SENTINEL — mode='file' must pass file_id as document_filter to repo.
@@ -408,3 +419,105 @@ class TestRetrieveContextByInstance:
             )
         assert result["chunks"] == []
         assert result["instance_name"] == "inst-1"
+
+
+@pytest.mark.asyncio
+async def test_reprocess_does_not_delete_chunks_when_embeddings_fail():
+    """A down embedder must fail before existing document chunks are deleted."""
+    from app.services.knowledgebase_service import reprocess_document
+
+    pool = MagicMock()
+    with patch(
+        "app.services.knowledgebase_service._extract_title_and_text",
+        new=AsyncMock(return_value=("Title", "Some document text")),
+    ), patch(
+        "app.services.knowledgebase_service._embed_texts_local",
+        new=AsyncMock(side_effect=ConnectionError("embeddings down")),
+    ), patch(
+        "app.dependencies.get_db_pool",
+        new=AsyncMock(return_value=pool),
+    ) as mock_pool:
+        with pytest.raises(ConnectionError, match="embeddings down"):
+            await reprocess_document(
+                document_id="doc-1",
+                storage_path="missing.md",
+                original_name="missing.md",
+                mime_type="text/markdown",
+            )
+
+    mock_pool.assert_not_called()
+    pool.acquire.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_reprocess_does_not_delete_chunks_when_text_missing():
+    """A missing source file must fail before existing document chunks are deleted."""
+    from app.services.knowledgebase_service import reprocess_document
+
+    pool = MagicMock()
+    with patch(
+        "app.services.knowledgebase_service._extract_title_and_text",
+        new=AsyncMock(return_value=(None, "")),
+    ), patch(
+        "app.services.knowledgebase_service._embed_texts_local",
+        new=AsyncMock(return_value=([[0.1, 0.2]], 2)),
+    ) as mock_embed, patch(
+        "app.dependencies.get_db_pool",
+        new=AsyncMock(return_value=pool),
+    ) as mock_pool:
+        with pytest.raises(RuntimeError, match="Document text unavailable"):
+            await reprocess_document(
+                document_id="doc-1",
+                storage_path="missing.md",
+                original_name="missing.md",
+                mime_type="text/markdown",
+            )
+
+    mock_embed.assert_not_called()
+    mock_pool.assert_not_called()
+    pool.acquire.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_reextract_title_fails_when_text_missing():
+    """A missing source file must not report that no better title was found."""
+    from app.services.knowledgebase_service import reextract_title_for_document
+
+    with patch(
+        "app.services.knowledgebase_service._extract_title_and_text",
+        new=AsyncMock(return_value=(None, "")),
+    ):
+        with pytest.raises(RuntimeError, match="Document text unavailable"):
+            await reextract_title_for_document(
+                storage_path="missing.md",
+                mime_type="text/markdown",
+            )
+
+
+@pytest.mark.asyncio
+async def test_process_uploaded_file_does_not_create_document_when_embed_fails(
+    tmp_path,
+):
+    """A down embedder must not leave a ready document with zero chunks."""
+    from app.services.knowledgebase_service import process_uploaded_file
+
+    path = tmp_path / "note.md"
+    path.write_text("# Slice note\n\nKnowledge upload fail-close.", encoding="utf-8")
+    create = AsyncMock(return_value="doc-1")
+    with patch(
+        "app.services.knowledgebase_service._embed_texts_local",
+        new=AsyncMock(side_effect=ConnectionError("embeddings down")),
+    ), patch(
+        "app.services.knowledgebase_service.repo.create_document",
+        new=create,
+    ):
+        with pytest.raises(RuntimeError, match="Embeddings unavailable"):
+            await process_uploaded_file(
+                storage_path=str(path),
+                original_name="note.md",
+                mime_type="text/markdown",
+                description=None,
+                is_global=False,
+            )
+
+    create.assert_not_called()

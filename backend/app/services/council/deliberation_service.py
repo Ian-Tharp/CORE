@@ -48,6 +48,13 @@ from app.models.ws_events import (
 
 logger = logging.getLogger(__name__)
 
+HONEST_VOICE_FALLBACK = (
+    "This council voice could not reach a model provider. No position was generated."
+)
+HONEST_SYNTHESIS_FALLBACK = (
+    "Council synthesis could not reach a model provider. Perspectives remain unmerged."
+)
+
 
 # ── Voice-type mapping ───────────────────────────────────────────────────────
 # Maps voice registry keys to the VoiceType enum used by the data models.
@@ -336,17 +343,20 @@ class CouncilService:
             session.topic, session.context, deliberation_transcript
         )
 
-        response = await self.router.complete(
-            model_id=self.default_model,
-            messages=[
-                {"role": "system", "content": synthesizer.system_prompt},
-                {"role": "user", "content": synthesis_prompt},
-            ],
-            temperature=synthesizer.temperature,
-            max_tokens=4096,
-        )
-
-        synthesis_text = response.get("content", "")
+        try:
+            response = await self.router.complete(
+                model_id=self.default_model,
+                messages=[
+                    {"role": "system", "content": synthesizer.system_prompt},
+                    {"role": "user", "content": synthesis_prompt},
+                ],
+                temperature=synthesizer.temperature,
+                max_tokens=4096,
+            )
+            synthesis_text = response.get("content", "") or HONEST_SYNTHESIS_FALLBACK
+        except Exception as exc:
+            logger.error("Council synthesis failed closed: %s", exc)
+            synthesis_text = HONEST_SYNTHESIS_FALLBACK
 
         # Persist synthesis and mark session complete
         await repo.update_session_status(
@@ -684,41 +694,80 @@ class CouncilService:
                 content = response.get("content", "")
                 if not content:
                     logger.warning("Voice %s returned empty content", voice.name)
-                    return None
+                    return await self._persist_voice_fallback(
+                        session_id, round_num, voice_id, voice
+                    )
 
                 # Parse the response into structured fields
                 position, reasoning, confidence = self._parse_voice_response(
                     content, voice.name
                 )
-
-                voice_type = _voice_type_for(voice)
-
-                # Persist
-                perspective = CouncilPerspective(
-                    session_id=session_id,
-                    voice_type=voice_type,
-                    voice_name=voice.name,
-                    round=round_num,
-                    position=position,
-                    reasoning=reasoning,
-                    confidence=confidence,
+                return await self._persist_voice_result(
+                    session_id,
+                    round_num,
+                    voice_id,
+                    voice,
+                    position,
+                    reasoning,
+                    confidence,
                 )
-                perspective_id = await repo.create_perspective(perspective)
-
-                return {
-                    "perspective_id": str(perspective_id),
-                    "voice_id": voice_id,
-                    "voice_name": voice.name,
-                    "voice_role": voice.role,
-                    "round": round_num,
-                    "position": position,
-                    "reasoning": reasoning,
-                    "confidence": confidence,
-                }
 
             except Exception as e:
                 logger.error("Voice %s failed: %s", voice.name, e, exc_info=True)
-                return None
+                return await self._persist_voice_fallback(
+                    session_id, round_num, voice_id, voice
+                )
+
+    async def _persist_voice_fallback(
+        self,
+        session_id: UUID,
+        round_num: int,
+        voice_id: str,
+        voice: VoiceDefinition,
+    ) -> Optional[dict]:
+        """Record an honest unavailable position instead of dropping the voice."""
+        return await self._persist_voice_result(
+            session_id,
+            round_num,
+            voice_id,
+            voice,
+            HONEST_VOICE_FALLBACK,
+            "Model provider unavailable.",
+            0.0,
+        )
+
+    async def _persist_voice_result(
+        self,
+        session_id: UUID,
+        round_num: int,
+        voice_id: str,
+        voice: VoiceDefinition,
+        position: str,
+        reasoning: str,
+        confidence: float,
+    ) -> Optional[dict]:
+        """Persist one voice contribution and return the deliberation payload."""
+        voice_type = _voice_type_for(voice)
+        perspective = CouncilPerspective(
+            session_id=session_id,
+            voice_type=voice_type,
+            voice_name=voice.name,
+            round=round_num,
+            position=position,
+            reasoning=reasoning,
+            confidence=confidence,
+        )
+        perspective_id = await repo.create_perspective(perspective)
+        return {
+            "perspective_id": str(perspective_id),
+            "voice_id": voice_id,
+            "voice_name": voice.name,
+            "voice_role": voice.role,
+            "round": round_num,
+            "position": position,
+            "reasoning": reasoning,
+            "confidence": confidence,
+        }
 
     # ── Prompt Construction ──────────────────────────────────────────────
 

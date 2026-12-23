@@ -1,0 +1,38 @@
+<section class="chamber" aria-label="Council chamber">
+  <header class="chamber__head">
+    <h3 class="chamber__title">Council Chamber</h3>
+    <span class="chamber__phase">{{ phaseLabel() }}</span>
+  </header>
+
+  @if (session(); as live) {
+    <p class="chamber__meta">Round {{ live.round }} · {{ seats().length }} voices</p>
+    <div class="chamber__arena">
+      <ul class="chamber__ring">
+        @for (seat of seats(); track seat.id) {
+          <li class="chamber__seat">
+            <span class="chamber__seat-name">{{ seat.label }}</span>
+            <span class="chamber__seat-copy">{{ seat.content }}</span>
+            @if (seat.confidencePct !== null) {
+              <span class="chamber__seat-conf">{{ seat.confidencePct }}%</span>
+            }
+          </li>
+        } @empty {
+          <li class="chamber__empty">Waiting for the first perspective…</li>
+        }
+      </ul>
+      <div class="chamber__core" [class.chamber__core--ready]="!!live.synthesis">
+        <span class="chamber__core-label">Synthesis</span>
+        <p class="chamber__core-text">{{ live.synthesis || 'Crystallizing…' }}</p>
+      </div>
+    </div>
+    @if (tallies().length) {
+      <ul class="chamber__votes" aria-label="Vote tally">
+        @for (tally of tallies(); track tally.vote) {
+          <li>{{ tally.vote }} · {{ tally.count }}</li>
+        }
+      </ul>
+    }
+  } @else {
+    <p class="chamber__idle">Council stays folded until a deliberation starts.</p>
+  }
+</section>

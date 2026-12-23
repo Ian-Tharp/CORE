@@ -200,7 +200,7 @@ def test_evaluation_node_downgrades_on_unsupported_claim():
     state = g.evaluation_node(_core_state("I committed the fix to main."))
     ev = state.eval_result
     assert not ev.meets_requirements and ev.confidence <= 0.5
-    assert ev.next_action == "finalize"  # annotate only, never reroute
+    assert ev.next_action == "ask_user"  # unsupported claims cannot finalize
     assert "Unsupported action claims" in ev.feedback
     assert state.claim_report["unsupported"][0]["kind"] == "git_write"
     assert state_failed(state)

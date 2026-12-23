@@ -62,6 +62,18 @@ async def _embed_texts_local(
     return await embed_texts_via_ollama(model=model, texts=texts)
 
 
+async def _embed_query_vector(model: str, query: str) -> Optional[List[float]]:
+    """Return a query vector, or None when embeddings are unavailable."""
+    try:
+        qvecs, _orig = await _embed_texts_local(model=model, texts=[query])
+    except Exception as exc:
+        logger.warning("Knowledge embedding unavailable: %s", exc)
+        return None
+    if not qvecs:
+        return None
+    return qvecs[0]
+
+
 async def process_uploaded_file(
     *,
     storage_path: str,
@@ -76,6 +88,8 @@ async def process_uploaded_file(
 ) -> str:
     start_time = time.time()
     title, text = await _extract_title_and_text(storage_path, mime_type)
+    if not (text or "").strip():
+        raise RuntimeError("Document text unavailable")
     model = local_model or "nomic-embed-text"
 
     # Auto-description: simple heuristic summary (first 1-2 sentences)
@@ -86,7 +100,37 @@ async def process_uploaded_file(
             parts = [p.strip() for p in snippet.split(".") if p.strip()]
             auto_description = ". ".join(parts[:2])[:200]
 
-    # Create document entry
+    # Embed before creating the document so a down embedder cannot leave a
+    # ready row with zero chunks.
+    title_desc = f"{(title or original_name)}\n\n{(description or auto_description or '')}".strip()
+    doc_embedding: Optional[List[float]] = None
+    doc_dims = 0
+    if title_desc:
+        try:
+            vecs, orig = await _embed_texts_local(model=model, texts=[title_desc])
+        except Exception as exc:
+            raise RuntimeError("Embeddings unavailable") from exc
+        if not vecs:
+            raise RuntimeError("Embeddings unavailable")
+        doc_embedding = vecs[0]
+        doc_dims = orig
+
+    chunks = _split_text(text)
+    vecs_all: List[List[float]] = []
+    dims = 0
+    batch_size = 64
+    for start in range(0, len(chunks), batch_size):
+        batch = chunks[start : start + batch_size]
+        try:
+            v, od = await _embed_texts_local(model=model, texts=batch)
+        except Exception as exc:
+            raise RuntimeError("Embeddings unavailable") from exc
+        if not v or len(v) != len(batch):
+            raise RuntimeError("Embeddings unavailable")
+        vecs_all.extend(v)
+        if od and not dims:
+            dims = od
+
     stat = os.stat(storage_path)
     filename = os.path.basename(storage_path)
     doc_id = await repo.create_document(
@@ -103,40 +147,16 @@ async def process_uploaded_file(
         source_discussion=source_discussion,
     )
 
-    # Document-level embedding
-    title_desc = f"{(title or original_name)}\n\n{(description or auto_description or '')}".strip()
-    if title_desc:
-        vecs, orig = await _embed_texts_local(model=model, texts=[title_desc])
-        if vecs:
-            await repo.update_document_embedding(
-                document_id=doc_id,
-                embedding=vecs[0],
-                model=model,
-                dimensions=orig,
-            )
+    if doc_embedding is not None:
+        await repo.update_document_embedding(
+            document_id=doc_id,
+            embedding=doc_embedding,
+            model=model,
+            dimensions=doc_dims,
+        )
 
-    # Chunk text and embed
-    chunks = _split_text(text)
-    vecs_all: List[List[float]] = []
-    dims = 0
-    batch_size = 64
-    for start in range(0, len(chunks), batch_size):
-        batch = chunks[start : start + batch_size]
-        v, od = await _embed_texts_local(model=model, texts=batch)
-        if not v:
-            continue
-        vecs_all.extend(v)
-        if od and not dims:
-            dims = od
-    updates: List[Tuple[int, List[float]]] = []
-    for idx, _ in enumerate(chunks):
-        if idx < len(vecs_all):
-            updates.append((idx, vecs_all[idx]))
-    if updates:
-        # Convert updates to inserts with text for new chunks
-        chunk_inserts = []
-        for idx, vec in updates:
-            chunk_inserts.append((idx, chunks[idx], vec))
+    if chunks:
+        chunk_inserts = [(idx, chunks[idx], vec) for idx, vec in enumerate(vecs_all)]
         await repo.insert_chunk_embeddings(
             document_id=doc_id,
             items=chunk_inserts,
@@ -170,16 +190,46 @@ async def reprocess_document(
     description: Optional[str] = None,
     local_model: Optional[str] = None,
 ) -> None:
-    """Re-extract text and re-embed an existing document (delete old chunks first)."""
+    """Re-extract text and re-embed an existing document.
+
+    Embeddings are generated before old chunks are deleted so a down embedder
+    cannot wipe the stored document vectors.
+    """
     logger.info("Reprocessing document %s (%s)", document_id, original_name)
 
-    # 1. Extract text with OCR fallback
     title, text = await _extract_title_and_text(storage_path, mime_type)
     logger.info(
         "Extracted %d chars, title=%r for %s", len(text or ""), title, document_id
     )
+    if not (text or "").strip():
+        raise RuntimeError("Document text unavailable")
 
-    # 2. Delete old chunks
+    model = local_model or "nomic-embed-text"
+    title_desc = f"{(title or original_name)}\n\n{(description or '')}".strip()
+    doc_embedding: Optional[List[float]] = None
+    doc_dims = 0
+    if title_desc:
+        vecs, orig = await _embed_texts_local(model=model, texts=[title_desc])
+        if not vecs:
+            raise RuntimeError("Embeddings unavailable")
+        doc_embedding = vecs[0]
+        doc_dims = orig
+
+    chunks = _split_text(text)
+    logger.info("Split into %d chunks for %s", len(chunks), document_id)
+
+    vecs_all: List[List[float]] = []
+    dims = 0
+    batch_size = 64
+    for start in range(0, len(chunks), batch_size):
+        batch = chunks[start : start + batch_size]
+        v, od = await _embed_texts_local(model=model, texts=batch)
+        if not v or len(v) != len(batch):
+            raise RuntimeError("Embeddings unavailable")
+        vecs_all.extend(v)
+        if od and not dims:
+            dims = od
+
     from app.dependencies import get_db_pool
 
     pool = await get_db_pool()
@@ -189,30 +239,19 @@ async def reprocess_document(
         )
         logger.info("Deleted old chunks for %s: %s", document_id, deleted)
 
-    # 3. Update document title if extracted
     if title:
         async with pool.acquire() as conn:
             await conn.execute(
                 "UPDATE kb_documents SET title = $1 WHERE id = $2", title, document_id
             )
 
-    model = local_model or "nomic-embed-text"
-
-    # 4. Document-level embedding
-    title_desc = f"{(title or original_name)}\n\n{(description or '')}".strip()
-    if title_desc:
-        vecs, orig = await _embed_texts_local(model=model, texts=[title_desc])
-        if vecs:
-            await repo.update_document_embedding(
-                document_id=document_id,
-                embedding=vecs[0],
-                model=model,
-                dimensions=orig,
-            )
-
-    # 5. Chunk text and embed
-    chunks = _split_text(text)
-    logger.info("Split into %d chunks for %s", len(chunks), document_id)
+    if doc_embedding is not None:
+        await repo.update_document_embedding(
+            document_id=document_id,
+            embedding=doc_embedding,
+            model=model,
+            dimensions=doc_dims,
+        )
 
     if not chunks:
         logger.warning(
@@ -220,28 +259,15 @@ async def reprocess_document(
         )
         return
 
-    vecs_all: List[List[float]] = []
-    dims = 0
-    batch_size = 64
-    for start in range(0, len(chunks), batch_size):
-        batch = chunks[start : start + batch_size]
-        v, od = await _embed_texts_local(model=model, texts=batch)
-        if v:
-            vecs_all.extend(v)
-            if od and not dims:
-                dims = od
-    # Insert new chunks with embeddings
-    chunk_payload: List[Tuple[int, str, List[float]]] = []
-    for idx, chunk_text in enumerate(chunks):
-        if idx < len(vecs_all):
-            chunk_payload.append((idx, chunk_text, vecs_all[idx]))
-    if chunk_payload:
-        await repo.insert_chunk_embeddings(
-            document_id=document_id,
-            items=chunk_payload,
-            model=model,
-            dimensions=dims or 0,
-        )
+    chunk_payload: List[Tuple[int, str, List[float]]] = [
+        (idx, chunks[idx], vecs_all[idx]) for idx in range(len(chunks))
+    ]
+    await repo.insert_chunk_embeddings(
+        document_id=document_id,
+        items=chunk_payload,
+        model=model,
+        dimensions=dims or 0,
+    )
     logger.info(
         "Reprocessing complete for %s: %d chunks embedded", document_id, len(chunks)
     )
@@ -583,7 +609,9 @@ async def reextract_title_for_document(
     *, storage_path: str, mime_type: str
 ) -> Optional[str]:
     """Re-extract a best-effort title from the stored document without re-embedding."""
-    title, _ = await _extract_title_and_text(storage_path, mime_type)
+    title, text = await _extract_title_and_text(storage_path, mime_type)
+    if not (text or "").strip():
+        raise RuntimeError("Document text unavailable")
     return title
 
 
@@ -597,10 +625,9 @@ async def retrieve_context(
     local_model: Optional[str] = None,
 ) -> Dict[str, any]:
     model = (local_model or "nomic-embed-text").strip()
-    qvecs, _orig = await _embed_texts_local(model=model, texts=[query])
-    if not qvecs:
+    query_vec = await _embed_query_vector(model, query)
+    if query_vec is None:
         return {"chunks": [], "doc_ids": []}
-    query_vec = qvecs[0]
 
     # Determine candidate documents
     candidate_doc_ids: List[str] = []
@@ -628,10 +655,9 @@ async def retrieve_context_by_instance(
 ) -> Dict[str, any]:
     """Retrieve context filtered by instance perspective for 'what does [instance] think about X?' queries."""
     model = (local_model or "nomic-embed-text").strip()
-    qvecs, _orig = await _embed_texts_local(model=model, texts=[query])
-    if not qvecs:
+    query_vec = await _embed_query_vector(model, query)
+    if query_vec is None:
         return {"chunks": [], "doc_ids": [], "instance_name": instance_name}
-    query_vec = qvecs[0]
 
     rows = await repo.search_chunks_by_instance(
         query_vec=query_vec,
@@ -665,12 +691,12 @@ async def retrieve_context_by_world(
         return {"results": [], "doc_ids": [], "world_id": world_id}
 
     model = (local_model or os.getenv("EMBEDDING_MODEL") or "nomic-embed-text").strip()
-    qvecs, _orig = await _embed_texts_local(model=model, texts=[query])
-    if not qvecs:
+    query_vec = await _embed_query_vector(model, query)
+    if query_vec is None:
         return {"results": [], "doc_ids": [], "world_id": world_id}
 
     rows = await repo.search_chunks_by_vector(
-        query_vec=qvecs[0],
+        query_vec=query_vec,
         limit=max_chunks,
         document_filter=doc_ids,
         model=local_model,

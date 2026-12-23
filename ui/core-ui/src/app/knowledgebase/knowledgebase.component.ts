@@ -34,7 +34,8 @@ import {
   KnowledgebaseFilter,
   FileSource,
   FileStatus,
-  ActivityLog
+  ActivityLog,
+  VectorEmbedding
 } from '../models/knowledgebase.models';
 
 type ViewMode = 'grid' | 'list' | 'timeline';
@@ -97,6 +98,7 @@ type TabView = 'personal' | 'global' | 'activity';
 export class KnowledgebaseComponent implements OnInit, OnDestroy {
   @ViewChild('fileInput') fileInput!: ElementRef<HTMLInputElement>;
   @ViewChild('semanticSearchDialog') semanticSearchDialog!: TemplateRef<any>;
+  @ViewChild('fileDetailsDialog') fileDetailsDialog!: TemplateRef<any>;
   
   private destroy$ = new Subject<void>();
   private fb = inject(FormBuilder);
@@ -124,7 +126,9 @@ export class KnowledgebaseComponent implements OnInit, OnDestroy {
 
   // Data streams - use the service directly
   files$ = this.knowledgebaseService.files$;
+  filesError$ = this.knowledgebaseService.filesError$;
   stats$ = this.knowledgebaseService.stats$;
+  statsError$ = this.knowledgebaseService.statsError$;
   totalBytes$ = this.files$.pipe(map(files => files.reduce((sum, f) => sum + (f.size || 0), 0)));
   totalFiles$ = this.files$.pipe(map(files => files.length));
   availableTags$ = this.knowledgebaseService.availableTags$;
@@ -133,6 +137,13 @@ export class KnowledgebaseComponent implements OnInit, OnDestroy {
 
   // Embedding model (local Ollama only)
   embeddingModel: string = 'nomic-embed-text';
+  public semanticQuery = '';
+  public semanticResults: Array<KnowledgeFile & { similarity: number }> = [];
+  public semanticSentence = '';
+  public detailsFile: KnowledgeFile | null = null;
+  public detailsChunks: VectorEmbedding[] = [];
+  public detailsSentence = '';
+  public activityError = '';
 
   // Filtered files observable - will be initialized in setupFilteredFiles()
   filteredFiles$!: Observable<KnowledgeFile[]>;
@@ -365,7 +376,7 @@ export class KnowledgebaseComponent implements OnInit, OnDestroy {
         });
       },
       error: () => {
-        this.snackBar.open('Failed to start processing', 'Close', {
+        this.snackBar.open('Could not reprocess this file', 'Close', {
           duration: 5000
         });
       }
@@ -382,7 +393,7 @@ export class KnowledgebaseComponent implements OnInit, OnDestroy {
         }
       },
       error: () => {
-        this.snackBar.open('Failed to re-extract title', 'Close', { duration: 4000 });
+        this.snackBar.open('Could not re-extract this title', 'Close', { duration: 4000 });
       }
     });
   }
@@ -550,8 +561,14 @@ export class KnowledgebaseComponent implements OnInit, OnDestroy {
 
   // Activity
   loadRecentActivity(): void {
-    this.knowledgebaseService.getRecentActivity().subscribe(activities => {
-      this.recentActivity = activities;
+    this.knowledgebaseService.getRecentActivity().subscribe({
+      next: (activities) => {
+        this.recentActivity = activities;
+        this.activityError = '';
+      },
+      error: () => {
+        this.activityError = 'Knowledge activity unavailable.';
+      }
     });
   }
 
@@ -598,15 +615,25 @@ export class KnowledgebaseComponent implements OnInit, OnDestroy {
 
   // Semantic search
   performSemanticSearch(query: string): void {
-    if (!query.trim()) {return;}
-    
+    const trimmed = query.trim();
+    if (!trimmed) {
+      return;
+    }
+
     this.isLoading = true;
-    this.knowledgebaseService.semanticSearch(query, 10).subscribe({
-      next: () => {
-        // Results will be shown in the UI
+    this.semanticResults = [];
+    this.semanticSentence = '';
+    this.knowledgebaseService.semanticSearch(trimmed, 10).subscribe({
+      next: (results) => {
+        this.semanticResults = results ?? [];
+        const count = this.semanticResults.length;
+        this.semanticSentence = count
+          ? `${count} matching file${count === 1 ? '' : 's'}`
+          : 'No matching knowledge, or embeddings are unavailable.';
         this.isLoading = false;
       },
       error: () => {
+        this.semanticSentence = 'Semantic search is unavailable.';
         this.snackBar.open('Semantic search failed', 'Close', {
           duration: 5000
         });
@@ -619,7 +646,29 @@ export class KnowledgebaseComponent implements OnInit, OnDestroy {
   openSemanticSearch(): void {
     this.dialog.open(this.semanticSearchDialog, {
       panelClass: 'glass-effect',
-      width: '400px'
+      width: '28rem'
+    });
+  }
+
+  openFileDetails(file: KnowledgeFile): void {
+    this.detailsFile = file;
+    this.detailsChunks = [];
+    this.detailsSentence = '';
+    this.dialog.open(this.fileDetailsDialog, {
+      panelClass: 'glass-effect',
+      width: '36rem'
+    });
+    this.knowledgebaseService.getEmbeddings(file.id).subscribe({
+      next: (chunks) => {
+        this.detailsChunks = chunks ?? [];
+        this.detailsSentence = this.detailsChunks.length
+          ? `${this.detailsChunks.length} stored chunk${this.detailsChunks.length === 1 ? '' : 's'}`
+          : 'No stored chunks for this file.';
+      },
+      error: () => {
+        this.detailsChunks = [];
+        this.detailsSentence = 'Could not load stored chunks.';
+      }
     });
   }
 

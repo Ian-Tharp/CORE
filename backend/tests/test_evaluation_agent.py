@@ -399,9 +399,9 @@ class TestLLMFieldValidation:
     def setup_method(self):
         self.agent = EvaluationAgent()
 
-    def test_invalid_next_action_defaults_to_finalize(self):
+    def test_invalid_next_action_defaults_to_ask_user(self):
         """
-        SENTINEL TEST — garbage next_action from LLM must be sanitised to 'finalize'.
+        SENTINEL TEST — garbage next_action from LLM must be sanitised to 'ask_user'.
         Remove the validation block → invalid value passes through → test fails.
         """
         mock_client = MagicMock()
@@ -417,7 +417,7 @@ class TestLLMFieldValidation:
         ):
             result = self.agent.evaluate_execution("q", None, plan, [_make_result()])
 
-        assert result.next_action == "finalize"
+        assert result.next_action == "ask_user"
 
     def test_invalid_overall_status_defaults_to_success(self):
         mock_client = MagicMock()

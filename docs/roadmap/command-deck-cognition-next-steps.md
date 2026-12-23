@@ -48,14 +48,16 @@ real flows (agent factory) and build `core_graph` into a real executing graph.
       `deliberation_service.py`** — done. CORE voices (`core_c/o/r/e`) map to the four
       pipeline stages; emits are wrapped in `_emit_safe` so telemetry can't break a
       deliberation. Covered by `tests/test_council_deliberation_telemetry.py`.
-- [ ] Emit agent lifecycle from `agent_factory_service.py` (so deploying/stopping an
-      agent from the deck lights the roster + activity — next, high-visibility).
-- [ ] **`core_graph.py` is a non-functional stub** (broken `BaseModel.__init__`, a
-      `StateGraph(nodes=…, transitions=…)` call that isn't LangGraph's API, no-op
-      nodes). Build it into a real executing graph, then instrument it the same way.
-- [ ] (Optional) Add a REST snapshot/history endpoint so the store can backfill on
-      connect — cognition events are fire-and-forget broadcast today, which is why
-      `CognitionStore` intentionally has **no** polling fallback.
+- [x] Emit agent lifecycle from `agent_factory_service.py` (so deploying/stopping an
+      agent from the deck lights the roster + activity). Factory create/clear now
+      emits `agent_activity`; the roster follows `instances$` and lifecycle frames.
+- [x] **Live graph is `core_graph_v2`, not the `core_graph.py` stub.** Engine
+      stream and compiled run paths emit stage-mapped `agent_activity` /
+      `task_progress` via `graph_telemetry.py` so the command deck lights C-O-R-E
+      from the compiled loop. The old stub file is not the runtime.
+- [x] REST snapshot/history endpoint so the store can backfill on connect.
+      `GET /cognition/snapshot` returns the latest in-memory frames; `CognitionStore`
+      replays them on start.
 - **Acceptance:** open the deck → reactor energy tracks real cognition load,
   pipeline nodes light up by stage, the activity stream populates live.
 - **Refs:** `backend/app/services/event_publisher.py`,
@@ -67,17 +69,17 @@ real flows (agent factory) and build `core_graph` into a real executing graph.
 
 ## P1 — Finish the cognition surface
 
-- [ ] **Stage detail panel.** `cognition-graph` already emits `stageSelected`;
-      build the side panel it feeds — show the selected stage's active agents,
-      prompt, model, token usage, and latest output (Conductor-style node inspector).
-- [ ] **Verify the per-stage mapping** (`_buildPipelineStages` in
-      `landing-page.component.ts`) once real `agent_activity`/`task_progress` frames
-      flow; tune the agent→stage and state mapping against live data.
-- [ ] **Council Chamber view.** The store already aggregates `CouncilSessionState`
-      (perspectives, votes, round, synthesis). Render it as an amphitheater/timeline:
-      perspectives around a ring, debate rounds on a timeline, a vote tally, and the
-      synthesis "crystallizing" in the center. Most cinematic thing the system can show.
-- [ ] **Command palette (Cmd-K)** as the primary "steer" input, plus inline
+- [x] **Stage detail panel.** Selecting a C-O-R-E node opens an inspector with
+      stage state, latest action/output, and attached agents. Prompt/model/token
+      usage stay later until those fields exist on the cognition frames.
+- [x] **Verify the per-stage mapping** against live `agent_activity`/`task_progress`
+      frames. Mapping now lives in `pipeline-stages.ts` and uses timestamps plus
+      `current_step`, so a finished conversation turn leaves Comprehension complete
+      and O-R-E idle.
+- [x] **Council Chamber view.** The deck renders perspectives, round, vote tally,
+      and synthesis from `CouncilSessionState`. Unreachable models fail closed with
+      honest fallback text rather than hanging the chamber.
+- [x] **Command palette (Cmd-K)** as the primary "steer" input, plus inline
       human-approval gates for human-in-the-loop steps.
 
 ## P1 — Analytics: wire real data
@@ -85,10 +87,11 @@ real flows (agent factory) and build `core_graph` into a real executing graph.
 The Analytics page (`analytics-page`) is a polished shell on **sample telemetry**
 (flagged with a "Preview" pill).
 
-- [ ] Wire a real metrics endpoint for the KPIs + throughput series.
-- [ ] Decide charting approach (keep the token-based SVG/CSS sparkline, or adopt a
-      lightweight lib) for richer series.
-- [ ] Remove the "Preview · sample telemetry" pill once values are live.
+- [x] Wire a real metrics endpoint for the KPIs + throughput series.
+      `GET /cognition/analytics` feeds the Analytics page from cognition frames,
+      council sessions, knowledge documents, and model metrics.
+- [x] Keep the token-based CSS sparkline; it now plots the live 24-bucket series.
+- [x] Remove the "Preview · sample telemetry" pill once values are live.
 
 ---
 

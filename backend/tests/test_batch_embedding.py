@@ -146,7 +146,7 @@ class TestEmbedTextsBatch:
         from app.services.ollama_embeddings import embed_texts_batch
 
         client = _make_async_client()
-        client.post = AsyncMock(side_effect=ConnectionError("refused"))
+        client.post = AsyncMock(side_effect=TimeoutError("slow"))
 
         with _patch_ollama_base_url(), patch(
             "app.services.ollama_embeddings.httpx.AsyncClient", return_value=client

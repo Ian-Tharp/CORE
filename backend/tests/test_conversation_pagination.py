@@ -151,6 +151,40 @@ class TestListConversationsSearch:
         assert numeric_args[1] == 10  # offset
 
 
+class TestUpdateTitle:
+    @pytest.mark.asyncio
+    async def test_update_title_returns_false_when_no_row_changes(self):
+        from app.repository.conversation_repository import update_title
+
+        mock_conn = AsyncMock()
+        mock_conn.execute.return_value = "UPDATE 0"
+        mock_pool = _make_db_pool_mock(mock_conn)
+
+        with patch(
+            "app.repository.conversation_repository.get_db_pool",
+            new=AsyncMock(return_value=mock_pool),
+        ):
+            updated = await update_title("missing-id", "Renamed")
+
+        assert updated is False
+
+    @pytest.mark.asyncio
+    async def test_update_title_returns_true_when_row_changes(self):
+        from app.repository.conversation_repository import update_title
+
+        mock_conn = AsyncMock()
+        mock_conn.execute.return_value = "UPDATE 1"
+        mock_pool = _make_db_pool_mock(mock_conn)
+
+        with patch(
+            "app.repository.conversation_repository.get_db_pool",
+            new=AsyncMock(return_value=mock_pool),
+        ):
+            updated = await update_title("conv-1", "Renamed")
+
+        assert updated is True
+
+
 # ---------------------------------------------------------------------------
 # GET /conversations/ endpoint — pagination metadata in response
 # ---------------------------------------------------------------------------
@@ -276,6 +310,73 @@ class TestConversationsEndpointPagination:
         mock_list.assert_called_once()
         mock_count.assert_called_once()
         assert resp.json()["total"] == 7
+
+    def test_list_returns_503_when_conversations_cannot_be_listed(self):
+        """A list failure must not look like an empty inbox."""
+        from app.controllers import conversations as conv_ctrl
+
+        client = self._make_app()
+
+        with (
+            patch.object(
+                conv_ctrl,
+                "list_conversations",
+                new=AsyncMock(side_effect=RuntimeError("db down")),
+            ),
+            patch.object(
+                conv_ctrl, "count_conversations", new=AsyncMock(return_value=0)
+            ),
+        ):
+            resp = client.get("/conversations/")
+
+        assert resp.status_code == 503
+        assert resp.json()["detail"] == "Conversations unavailable"
+
+    def test_rename_returns_503_when_title_cannot_be_saved(self):
+        """A rename failure must not look like a successful save."""
+        from app.controllers import conversations as conv_ctrl
+
+        client = self._make_app()
+
+        with patch.object(
+            conv_ctrl,
+            "update_title",
+            new=AsyncMock(side_effect=RuntimeError("db down")),
+        ):
+            resp = client.patch("/conversations/conv-1", json={"title": "Renamed"})
+
+        assert resp.status_code == 503
+        assert resp.json()["detail"] == "Conversation rename unavailable"
+
+    def test_rename_returns_404_when_conversation_is_missing(self):
+        """Renaming a missing conversation must not look saved."""
+        from app.controllers import conversations as conv_ctrl
+
+        client = self._make_app()
+
+        with patch.object(
+            conv_ctrl,
+            "update_title",
+            new=AsyncMock(return_value=False),
+        ):
+            resp = client.patch("/conversations/missing-id", json={"title": "Renamed"})
+
+        assert resp.status_code == 404
+        assert resp.json()["detail"] == "Conversation not found"
+
+    def test_rename_returns_204_when_title_is_saved(self):
+        from app.controllers import conversations as conv_ctrl
+
+        client = self._make_app()
+
+        with patch.object(
+            conv_ctrl,
+            "update_title",
+            new=AsyncMock(return_value=True),
+        ):
+            resp = client.patch("/conversations/conv-1", json={"title": "Renamed"})
+
+        assert resp.status_code == 204
 
 
 # ---------------------------------------------------------------------------

@@ -132,12 +132,16 @@ You receive:
    should be as creative as the divergent phase, but structured.
 5. **Meta-reflection** — briefly note what worked in this creative process and
    what could improve next time.
+6. **Narrative anchoring** — keep the champion's emotional_anchor in the
+   synthesis. Ranking alone is not a finished synthesis.
 
 ## Output format
 Return a JSON object:
 ```json
 {
   "title": "<synthesized concept title>",
+  "emotional_anchor": "<the human need or tension the champion keeps>",
+  "narrative": "<short narrative that keeps that emotional anchor>",
   "summary": "<3-5 sentence executive summary>",
   "unified_concept": "<detailed description, 2-3 paragraphs>",
   "key_elements": [

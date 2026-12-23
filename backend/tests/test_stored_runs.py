@@ -25,8 +25,10 @@ async def test_run_stored_before_langchain_1_loads_unchanged(column_type):
     stored = json.loads(text)
     row = {"run_id": stored["run_id"], "state": text if column_type is str else stored}
     with patch.object(run_repository, "get_run", AsyncMock(return_value=row)):
-        state = await engine.get_run(stored["run_id"], api_key="test")
+        state = await engine._load_run(stored["run_id"])
 
     assert state.plan and state.step_results and state.eval_result
     assert state.is_complete()
-    assert json.loads(run_repository._serialize(state.model_dump())) == stored
+    loaded = json.loads(run_repository._serialize(state.model_dump()))
+    assert {key: loaded[key] for key in stored} == stored
+    assert not any(loaded[key] for key in loaded.keys() - stored.keys())

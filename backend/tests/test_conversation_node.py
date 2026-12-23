@@ -7,7 +7,7 @@ Sentinel-value contract:
 - Remove log fallback → step with logs but no outputs yields empty response → test fails
 - Remove artifact list → generated files never mentioned → test fails
 - Remove show_metadata/low-confidence gate → metadata always/never shown → test fails
-- Remove conversation-intent branch → "I understand" response missing → test fails
+- Remove conversation-intent branch → model reply or honest fallback missing → test fails
 - Remove default fallback → None response when no plan/eval → test fails
 """
 
@@ -104,11 +104,23 @@ class _FakeTracer:
 # ===========================================================================
 
 
+def _llm_reply(content: str):
+    message = MagicMock()
+    message.content = content
+    choice = MagicMock()
+    choice.message = message
+    response = MagicMock()
+    response.choices = [choice]
+    client = MagicMock()
+    client.chat.completions.create.return_value = response
+    return client
+
+
 class TestConversationIntentBranch:
-    def test_conversation_intent_produces_echo_response(self):
+    def test_conversation_intent_uses_model_reply(self):
         """
-        SENTINEL — conversation intent must produce an echoing response.
-        Remove conversation branch → state.response stays None → test fails.
+        SENTINEL — conversation intent must produce a model answer, not a canned echo.
+        Restore the old echo string → this assertion fails.
         """
         graph = _make_graph()
         state = _make_state(
@@ -117,14 +129,17 @@ class TestConversationIntentBranch:
 
         with patch(
             "app.core.langgraph.core_graph_v2.get_tracer", return_value=_FakeTracer()
-        ), patch("app.core.langgraph.core_graph_v2.record_pipeline_run"):
+        ), patch("app.core.langgraph.core_graph_v2.record_pipeline_run"), patch(
+            "app.dependencies.get_openai_client_sync",
+            return_value=_llm_reply("Hello from the model."),
+        ):
             graph.conversation_node(state)
 
-        assert state.response is not None
-        assert "SENTINEL_USER_MSG" in state.response
+        assert state.response == "Hello from the model."
+        assert "I understand you're saying" not in (state.response or "")
 
-    def test_conversation_response_includes_user_input(self):
-        """User input must appear in conversation response."""
+    def test_conversation_falls_back_without_echoing(self):
+        """If the model is unreachable, the reply stays honest and does not echo."""
         graph = _make_graph()
         state = _make_state(
             user_input="SENTINEL_INPUT", intent=_make_intent("conversation")
@@ -132,10 +147,17 @@ class TestConversationIntentBranch:
 
         with patch(
             "app.core.langgraph.core_graph_v2.get_tracer", return_value=_FakeTracer()
-        ), patch("app.core.langgraph.core_graph_v2.record_pipeline_run"):
+        ), patch("app.core.langgraph.core_graph_v2.record_pipeline_run"), patch(
+            "app.dependencies.get_openai_client_sync",
+            side_effect=RuntimeError("no provider"),
+        ):
             graph.conversation_node(state)
 
-        assert "SENTINEL_INPUT" in state.response
+        assert (
+            "could not generate a conversation reply" in (state.response or "").lower()
+        )
+        assert "I understand you're saying" not in (state.response or "")
+        assert "SENTINEL_INPUT" not in (state.response or "")
 
 
 # ===========================================================================

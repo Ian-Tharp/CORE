@@ -272,6 +272,6 @@ vs `revise_plan` (intent misalignment).
 - **`PostgresStore` is optional.** It ships in `langgraph-checkpoint-postgres`, which is not a
   dependency today. Without it, `CORE_MEMORY_STORE=postgres` logs a warning and uses the in-memory
   store.
-- **Fault capture does not yet count failing step checks** (`app/evaluation/capture.state_failed`).
-  Left for after the fault-capture wiring PR lands, to avoid conflicts.
+- **Fault capture counts failing step checks** (`step_check_failure` on `app/evaluation/capture.fault_reasons`).
+- **Comprehension model failure fail-closes.** A classifier error or swallowed `Error in comprehension` intent sets `gate_outcome=clarify` and surfaces an honest unavailable message; it does not proceed as understood chat.
 

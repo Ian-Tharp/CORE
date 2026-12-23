@@ -19,7 +19,7 @@ import secrets
 from pathlib import Path
 from typing import Optional
 from dotenv import dotenv_values
-from fastapi import HTTPException, Security, status
+from fastapi import HTTPException, Request, Security, status
 from fastapi.security import APIKeyHeader
 
 logger = logging.getLogger(__name__)
@@ -126,13 +126,24 @@ async def verify_api_key(api_key: Optional[str]) -> bool:
     return api_key in VALID_API_KEYS
 
 
-async def require_api_key(api_key: Optional[str] = Security(API_KEY_HEADER)) -> str:
+async def require_api_key(
+    api_key: Optional[str] = Security(API_KEY_HEADER),
+    request: Request = None,
+) -> str:
     """
     Dependency that requires a valid API key.
 
     Raises HTTPException 401 if key is missing or invalid.
     Returns the API key if valid.
+
+    ``CORE_AUTH_DISABLED=true`` opens the read (GET) routes that use this check,
+    such as ``/engine/runs/{id}``, because POST ``/engine/run`` is open then too.
+    Routes that change something still need the key.
     """
+    reads = request is None or request.method in ("GET", "HEAD")
+    if reads and os.getenv("CORE_AUTH_DISABLED", "").lower() == "true":
+        return api_key or "development"
+
     if not api_key:
         logger.warning("API request without API key")
         raise HTTPException(

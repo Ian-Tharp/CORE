@@ -1,0 +1,28 @@
+@if (open()) {
+  <div class="palette" role="dialog" aria-modal="true" aria-label="Command palette">
+    <button class="palette__backdrop" type="button" aria-label="Close command palette" (click)="dismiss()"></button>
+    <div class="palette__panel">
+      <input
+        class="palette__input"
+        type="text"
+        [ngModel]="query()"
+        (ngModelChange)="onQuery($event)"
+        placeholder="Steer the deck…"
+        aria-label="Filter commands"
+        autofocus
+      />
+      <ul class="palette__list">
+        @for (action of filtered(); track action.id) {
+          <li>
+            <button type="button" class="palette__item" (click)="choose(action.id)">
+              <span>{{ action.label }}</span>
+              <span class="palette__hint">{{ action.hint }}</span>
+            </button>
+          </li>
+        } @empty {
+          <li class="palette__empty">No matching commands.</li>
+        }
+      </ul>
+    </div>
+  </div>
+}

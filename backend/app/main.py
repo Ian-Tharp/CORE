@@ -19,6 +19,8 @@ from app.controllers import (
     communication,
     agents,
     engine,
+    cognition,
+    pipeline,
     test_core,
     health,
     admin,
@@ -248,6 +250,8 @@ app.include_router(local_llm.router)
 app.include_router(communication.router)
 app.include_router(agents.router)
 app.include_router(engine.router)  # CORE cognitive engine endpoint
+app.include_router(cognition.router)  # Command-deck cognition snapshot
+app.include_router(pipeline.router)  # ATLAS /pipeline cognition contract
 app.include_router(test_core.router)  # Test endpoints
 app.include_router(health.router)  # Health check endpoints (includes /health)
 app.include_router(admin.router)  # Admin and management endpoints

@@ -102,6 +102,14 @@ control and bidirectional characters visible, and never approves by itself. Decl
 the steps never ran. Chat (`/chat/stream`) and the per-step `/core/*` endpoints only produce text and
 dispatch no tools, so they have nothing to hold.
 
+### Graph mode and step grants
+
+With `CORE_ORCHESTRATION_MODE=graph`, tool nodes go through the same guard. A held node ends the
+graph pass, and the nodes after it wait. Approval carries on with the plan in a new run, as above.
+
+`POST /engine/runs/{run_id}/hitl/grant` plus `/resume` is for something else: wait nodes
+(`wait_for_event`) and other holds that dispatch nothing. A step grant never releases a write.
+
 ### Agents that use MCP tools
 
 Code: `_guard_tool` in `services/agent_mcp_service.py`, the one place where agents get their tools.

@@ -263,6 +263,20 @@ def test_streaming_an_approved_run_again_asks_again(client, graph, tmp_path):
     assert not (tmp_path / "a.txt").exists()
 
 
+def test_approve_works_after_a_restart(client, graph, tmp_path, monkeypatch):
+    """The held run then comes from the database, not from memory."""
+    graph.orchestration_agent.create_plan.return_value = _plan(_write("a", "a.txt"))
+    held = _held(_run(client))
+    stored = engine._active_runs.pop("run-1").model_dump(mode="json")
+    monkeypatch.setattr(
+        engine.run_repository,
+        "get_run",
+        AsyncMock(return_value={"run_id": "run-1", "state": stored}),
+    )
+    assert _approve(client, held).status_code == 200
+    assert (tmp_path / "a.txt").exists()
+
+
 @pytest.mark.parametrize("actions", [["*"], ["file_operations.write"], ["0" * 64]])
 def test_approve_accepts_only_shown_actions(client, graph, tmp_path, actions):
     graph.orchestration_agent.create_plan.return_value = _plan(_write("a", "a.txt"))

@@ -1,5 +1,7 @@
+import { HttpClient } from '@angular/common/http';
 import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
-import { Subscription } from 'rxjs';
+import { Subscription, firstValueFrom } from 'rxjs';
+import { AppConfigService } from '../../services/config/app-config.service';
 import {
   WebSocketService,
   WebSocketMessage,
@@ -8,9 +10,8 @@ import {
 
 /**
  * Connection state of the live cognition feed, mirroring {@link FeedStatus}
- * in `dashboard.store.ts`. Note there is no `polling` member here: unlike
- * system resources, cognition events have no REST/SSE backfill endpoint, so a
- * polling fallback is not yet possible (see the backend-wiring TODO below).
+ * in `dashboard.store.ts`. Snapshot backfill is REST; the live feed is the
+ * communication-commons WebSocket.
  */
 export type CognitionFeedStatus = 'connecting' | 'live' | 'offline';
 
@@ -440,22 +441,16 @@ const EMPTY_TASKS: ReadonlyMap<string, TaskProgressEvent> = new Map();
  *   (which would silently never fire for cognition payloads).
  * - `feedStatus` is derived from the service's `connectionStatus$`.
  *
- * TODO (backend wiring required before any frames arrive):
- *   The cognition events above are DEFINED (backend/app/models/ws_events.py)
- *   and the EventPublisher → ConnectionManager → /ws/{instance_id} transport is
- *   fully plumbed, but NO product code calls `event_publisher.*` today, so the
- *   live feed will connect successfully yet receive zero
- *   agent_activity/task_progress/council frames. To light this up the backend
- *   must (a) call `event_publisher.publish(...)` from core_graph.py /
- *   council/deliberation_service.py / agent_factory_service.py to emit these
- *   events, and (b) optionally expose a REST snapshot/history endpoint so this
- *   store can backfill on connect (there is currently NO REST/SSE history for
- *   cognition events — publishing is fire-and-forget broadcast — which is why
- *   this store, unlike DashboardStore, has no polling fallback).
+ * Backend wiring:
+ *   Council deliberation and the live CORE graph now publish cognition frames
+ *   through `event_publisher`. On start the store also backfills from
+ *   `GET /cognition/snapshot` so a late connect still lights the deck.
  */
 @Injectable({ providedIn: 'root' })
 export class CognitionStore implements OnDestroy {
   private readonly _ws = inject(WebSocketService);
+  private readonly _http = inject(HttpClient);
+  private readonly _config = inject(AppConfigService);
 
   /** Latest agent-activity event keyed by `agent_id` (latest-wins). */
   private readonly _agents = signal<ReadonlyMap<string, AgentActivityEvent>>(EMPTY_AGENTS);
@@ -526,6 +521,25 @@ export class CognitionStore implements OnDestroy {
 
     this._instanceId = this._generateInstanceId();
     this._ws.connect(this._instanceId);
+    void this._backfill();
+  }
+
+  /** Replay recent frames so a late connect still shows the last turn. */
+  private async _backfill(): Promise<void> {
+    try {
+      const snapshot = await firstValueFrom(
+        this._http.get<{ events?: WebSocketMessage[] }>(
+          `${this._config.apiBaseUrl}/cognition/snapshot`
+        )
+      );
+      for (const event of snapshot.events ?? []) {
+        if (isCognitionEvent(event)) {
+          this._ingest(event);
+        }
+      }
+    } catch {
+      // Snapshot is optional; the live socket remains the source of truth.
+    }
   }
 
   /** Tear down the feed subscriptions. Safe to call repeatedly. */

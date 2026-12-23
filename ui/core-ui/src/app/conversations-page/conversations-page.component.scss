@@ -10,7 +10,7 @@
 }
 
 .conversation-list {
-  width: 22rem;
+  width: min(22rem, 32vw);
   flex: 0 0 auto;
   padding: var(--spacing-md);
   border-right: 1px solid var(--core-border-subtle);
@@ -20,6 +20,7 @@
   flex-direction: column;
   gap: var(--spacing-md);
   min-height: 0; // let the list scroll inside, not the column
+  overflow-y: auto;
   animation: conv-reveal 0.5s ease-out both;
 
   .new-conv-btn {
@@ -43,6 +44,18 @@
     p {
       margin: 0;
       font-size: var(--font-size-sm);
+    }
+  }
+
+  .list-unavailable {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    color: var(--core-danger);
+    font-size: 0.85rem;
+
+    p {
+      margin: 0;
     }
   }
 
@@ -284,6 +297,24 @@
     height: 100%;
     overflow-y: auto;
     scrollbar-gutter: stable;
+  }
+}
+
+@media (max-width: 80rem) {
+  .conversations-page-layout {
+    flex-direction: column;
+  }
+
+  .conversation-list {
+    width: 100%;
+    max-height: 12rem;
+    border-right: none;
+    border-bottom: 1px solid var(--core-border-subtle);
+  }
+
+  .chat-section .two-col {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(18rem, 1.3fr) minmax(12rem, 1fr);
   }
 }
 

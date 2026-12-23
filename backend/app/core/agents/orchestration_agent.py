@@ -12,6 +12,7 @@ import logging
 from typing import Any, Dict, List, Optional
 from datetime import datetime
 
+from app.core.agents.graph_llm import active_graph_model
 from app.dependencies import get_openai_client_sync
 from app.models.core_state import UserIntent, ExecutionPlan, PlanStep
 from app.utils.json_repair import safe_json_loads, extract_json_object
@@ -207,6 +208,8 @@ Guidelines:
         if intent:
             user_message += f"\n\nIntent: {intent.description}"
             user_message += f"\nTools needed: {', '.join(intent.tools_needed) if intent.tools_needed else 'None'}"
+            if intent.context_retrieved:
+                user_message += f"\n\nRetrieved context:\n{intent.context_retrieved}"
 
         # If revising, include previous plan and feedback
         if previous_plan and evaluation_feedback:
@@ -219,11 +222,12 @@ Guidelines:
         messages.append({"role": "user", "content": user_message})
 
         try:
+            model = active_graph_model(self.model)
             logger.info(
-                f"Orchestration creating plan for: '{user_input}' with model={self.model}"
+                f"Orchestration creating plan for: '{user_input}' with model={model}"
             )
             response = client.chat.completions.create(
-                model=self.model,
+                model=model,
                 messages=messages,
                 temperature=0.4,  # Some creativity, but mostly deterministic
                 # Note: Ollama may not support response_format, removed for compatibility

@@ -197,11 +197,14 @@ async def append_message(conv_id: str, message: _Message) -> None:
             )
 
 
-async def update_title(conv_id: str, title: str) -> None:
-    """Update the title of a conversation."""
+async def update_title(conv_id: str, title: str) -> bool:
+    """Update the title of a conversation.
+
+    Returns True when a row was updated, False when the conversation is missing.
+    """
     pool = await get_db_pool()
     async with pool.acquire() as conn:
-        await conn.execute(
+        result = await conn.execute(
             """
             UPDATE conversations
             SET title = $2, updated_at = CURRENT_TIMESTAMP
@@ -210,6 +213,8 @@ async def update_title(conv_id: str, title: str) -> None:
             conv_id,
             title,
         )
+    updated = result.split()[-1] if result else "0"
+    return updated != "0"
 
 
 async def _insert_messages(

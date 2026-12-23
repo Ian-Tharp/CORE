@@ -14,32 +14,51 @@
       <div class="stat-card">
         <mat-icon>folder</mat-icon>
         <div class="stat-info">
-          <span class="stat-value">{{ (totalFiles$ | async) || 0 }}</span>
+          @if (filesError$ | async) {
+            <span class="stat-value">—</span>
+          } @else {
+            <span class="stat-value">{{ (totalFiles$ | async) || 0 }}</span>
+          }
           <span class="stat-label">Total Files</span>
         </div>
       </div>
       <div class="stat-card">
         <mat-icon>storage</mat-icon>
         <div class="stat-info">
-          <span class="stat-value">{{ formatFileSize((totalBytes$ | async) || 0) }}</span>
+          @if (filesError$ | async) {
+            <span class="stat-value">—</span>
+          } @else {
+            <span class="stat-value">{{ formatFileSize((totalBytes$ | async) || 0) }}</span>
+          }
           <span class="stat-label">Storage Used</span>
         </div>
       </div>
       <div class="stat-card">
         <mat-icon>memory</mat-icon>
         <div class="stat-info">
-          <span class="stat-value">{{ (stats$ | async)?.totalEmbeddings || 0 }}</span>
+          @if (statsError$ | async) {
+            <span class="stat-value">—</span>
+          } @else {
+            <span class="stat-value">{{ (stats$ | async)?.totalEmbeddings || 0 }}</span>
+          }
           <span class="stat-label">Embeddings</span>
         </div>
       </div>
       <div class="stat-card">
         <mat-icon>pending</mat-icon>
         <div class="stat-info">
-          <span class="stat-value">{{ (stats$ | async)?.processingQueue || 0 }}</span>
+          @if (statsError$ | async) {
+            <span class="stat-value">—</span>
+          } @else {
+            <span class="stat-value">{{ (stats$ | async)?.processingQueue || 0 }}</span>
+          }
           <span class="stat-label">Processing</span>
         </div>
       </div>
     </div>
+    @if (statsError$ | async; as statsError) {
+      <p class="stats-sentence">{{ statsError }}</p>
+    }
   </div>
 
   <!-- Tab Navigation -->
@@ -76,6 +95,14 @@
                     (click)="fileInput.click()">
               <mat-icon>cloud_upload</mat-icon>
               Upload Files
+            </button>
+            <button mat-stroked-button
+                    type="button"
+                    class="semantic-search-button"
+                    (click)="openSemanticSearch()"
+                    aria-label="Open semantic search">
+              <mat-icon>manage_search</mat-icon>
+              Semantic search
             </button>
             
             <!-- View Mode Toggle -->
@@ -191,6 +218,19 @@
           </div>
         </mat-expansion-panel>
         
+        @if (semanticSentence) {
+          <div class="semantic-results" role="status">
+            <p class="semantic-sentence">{{ semanticSentence }}</p>
+            @if (semanticResults.length > 0) {
+              <ul class="semantic-result-list">
+                @for (hit of semanticResults; track hit.id) {
+                  <li>{{ hit.title || hit.originalName || hit.filename }} · {{ hit.similarity }}</li>
+                }
+              </ul>
+            }
+          </div>
+        }
+
         <!-- Files Display -->
         <div class="files-container" [@fileAnimation]="(filteredFiles$ | async)?.length">
           <!-- Grid View -->
@@ -272,6 +312,12 @@
                         aria-label="Re-extract title"
                         (click)="onReextractTitle(file); $event.stopPropagation()">
                   <mat-icon style="color:#ffd600">auto_fix_high</mat-icon>
+                </button>
+                <button mat-icon-button class="action-details"
+                        matTooltip="View details"
+                        aria-label="View details"
+                        (click)="openFileDetails(file); $event.stopPropagation()">
+                  <mat-icon>info</mat-icon>
                 </button>
                 <div class="footer-meta">
                   <div class="footer-block" *ngIf="file.embeddingModel">
@@ -367,7 +413,7 @@
                       <mat-icon>memory</mat-icon>
                       Process embeddings
                     </button>
-                    <button mat-menu-item>
+                    <button mat-menu-item (click)="openFileDetails(file)">
                       <mat-icon>info</mat-icon>
                       View details
                     </button>
@@ -386,15 +432,23 @@
         </div>
         
         <!-- Empty State -->
-        <div class="empty-state" *ngIf="(filteredFiles$ | async)?.length === 0">
-          <mat-icon class="empty-icon">folder_open</mat-icon>
-          <h3>No files found</h3>
-          <p>Upload your first file to start building your personal knowledge base</p>
-          <button mat-raised-button color="primary" (click)="fileInput.click()">
-            <mat-icon>cloud_upload</mat-icon>
-            Upload Files
-          </button>
-        </div>
+        @if (filesError$ | async) {
+          <div class="empty-state">
+            <mat-icon class="empty-icon">folder_open</mat-icon>
+            <h3>Knowledge files unavailable.</h3>
+            <p>The knowledge file list could not be loaded.</p>
+          </div>
+        } @else if ((filteredFiles$ | async)?.length === 0) {
+          <div class="empty-state">
+            <mat-icon class="empty-icon">folder_open</mat-icon>
+            <h3>No files found</h3>
+            <p>Upload your first file to start building your personal knowledge base</p>
+            <button mat-raised-button color="primary" (click)="fileInput.click()">
+              <mat-icon>cloud_upload</mat-icon>
+              Upload Files
+            </button>
+          </div>
+        }
       </div>
     </mat-tab>
     
@@ -481,11 +535,19 @@
             </div>
           </div>
           
-          <div class="empty-state" *ngIf="recentActivity.length === 0">
-            <mat-icon class="empty-icon">history</mat-icon>
-            <h3>No recent activity</h3>
-            <p>Your knowledgebase activity will appear here</p>
-          </div>
+          @if (activityError) {
+            <div class="empty-state">
+              <mat-icon class="empty-icon">history</mat-icon>
+              <h3>Knowledge activity unavailable.</h3>
+              <p>Recent knowledge activity could not be loaded.</p>
+            </div>
+          } @else if (recentActivity.length === 0) {
+            <div class="empty-state">
+              <mat-icon class="empty-icon">history</mat-icon>
+              <h3>No recent activity</h3>
+              <p>Your knowledgebase activity will appear here</p>
+            </div>
+          }
         </div>
       </div>
     </mat-tab>
@@ -523,15 +585,35 @@
     <h2>Semantic Search</h2>
     <mat-form-field appearance="outline" class="full-width">
       <mat-label>Enter your search query...</mat-label>
-      <textarea matInput rows="3" 
-                placeholder="Search using natural language..."></textarea>
+      <textarea matInput rows="3"
+                [(ngModel)]="semanticQuery"
+                name="semanticQuery"
+                placeholder="Search using natural language..."
+                aria-label="Semantic search query"></textarea>
     </mat-form-field>
     <div mat-dialog-actions>
       <button mat-button mat-dialog-close>Cancel</button>
-      <button mat-raised-button color="primary">
+      <button mat-raised-button color="primary" type="button" (click)="performSemanticSearch(semanticQuery)" aria-label="Run semantic search">
         <mat-icon>search</mat-icon>
         Search
       </button>
+    </div>
+  </div>
+</ng-template>
+
+<ng-template #fileDetailsDialog>
+  <div class="file-details-dialog">
+    <h2>{{ detailsFile?.title || detailsFile?.originalName || 'File details' }}</h2>
+    <p class="details-sentence">{{ detailsSentence }}</p>
+    @if (detailsChunks.length) {
+      <ol class="details-chunk-list">
+        @for (chunk of detailsChunks; track chunk.id) {
+          <li>{{ chunk.chunkText }}</li>
+        }
+      </ol>
+    }
+    <div mat-dialog-actions>
+      <button mat-button mat-dialog-close>Close</button>
     </div>
   </div>
 </ng-template>

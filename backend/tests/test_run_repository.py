@@ -30,6 +30,7 @@ def conn(monkeypatch):
     pool.acquire.return_value.__aenter__ = AsyncMock(return_value=c)
     pool.acquire.return_value.__aexit__ = AsyncMock(return_value=False)
     monkeypatch.setattr(repo, "get_db_pool", AsyncMock(return_value=pool))
+    repo.reset_core_runs_layout_cache()
     return c
 
 
@@ -219,6 +220,28 @@ class TestSaveRun:
         conn.execute.side_effect = ConnectionError("db gone")
         with pytest.raises(ConnectionError):
             await repo.save_run({"run_id": RUN_ID, "user_input": "q"})
+
+    async def test_legacy_user_input_schema_avoids_uuid_cast(self, conn):
+        async def _fetchval(sql, *args):
+            text = " ".join(str(sql).split())
+            if "column_name = 'input_text'" in text:
+                return None
+            if "column_name = 'user_input'" in text:
+                return 1
+            if "column_name = 'run_id'" in text:
+                return "character varying"
+            if "column_name = 'result'" in text:
+                return None
+            return 0
+
+        conn.fetchval.side_effect = _fetchval
+        repo.reset_core_runs_layout_cache()
+        await repo.save_run({"run_id": RUN_ID, "user_input": "legacy"})
+        sql = _sql(conn.execute.await_args)
+        assert "user_input" in sql
+        assert "input_text" not in sql
+        assert "::uuid" not in sql
+        assert conn.execute.await_args.args[3] == "legacy"
 
 
 # ---------------------------------------------------------------------------

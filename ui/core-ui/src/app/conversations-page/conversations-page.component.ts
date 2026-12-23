@@ -8,8 +8,6 @@ import { ConversationsService } from '../services/conversations/conversations.se
 import { EnginePlaygroundComponent } from './engine-playground.component';
 import { FormsModule } from '@angular/forms';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { catchError } from 'rxjs/operators';
-import { of } from 'rxjs';
 
 interface ConversationSummary {
   id: string;
@@ -46,6 +44,7 @@ export class ConversationsPageComponent implements OnInit {
   isLoading: boolean = false;
   isConnected: boolean = true;
   connectionError: string = '';
+  titleError: string = '';
 
   constructor(private readonly conversationsSvc: ConversationsService) {}
 
@@ -56,37 +55,19 @@ export class ConversationsPageComponent implements OnInit {
   refreshList(): void {
     this.isLoading = true;
     this.connectionError = '';
-    
-    this.conversationsSvc
-      .list()
-      .pipe(
-        catchError((error) => {
-          console.error('Failed to load conversations:', error);
-          this.isConnected = false;
-          this.connectionError = this.getErrorMessage(error);
-          return of([]); // Return empty array on error
-        })
-      )
-      .subscribe((data) => {
-        this.conversations = data;
-        // Connected iff the request didn't error (catchError sets connectionError).
-        // An empty-but-successful list is still "connected".
-        this.isConnected = this.connectionError === '';
-        this.isLoading = false;
-      });
-  }
 
-  private getErrorMessage(error: any): string {
-    // RSI TODO: Surface more specific diagnostics (e.g., CORS, DNS, ECONNREFUSED) and add retry/backoff.
-    if (error.status === 0) {
-      return 'Unable to connect to the backend service. Please ensure the Python backend is running on localhost:8001.';
-    } else if (error.status >= 500) {
-      return 'Backend server error. Please check the server logs.';
-    } else if (error.status >= 400) {
-      return 'Request error. Please try again.';
-    } else {
-      return 'Connection failed. Please check your network connection and try again.';
-    }
+    this.conversationsSvc.list().subscribe({
+      next: (data) => {
+        this.conversations = data;
+        this.isConnected = true;
+        this.isLoading = false;
+      },
+      error: () => {
+        this.isConnected = false;
+        this.connectionError = 'Conversations unavailable.';
+        this.isLoading = false;
+      }
+    });
   }
 
   retryConnection(): void {
@@ -121,24 +102,19 @@ export class ConversationsPageComponent implements OnInit {
       return;
     }
 
-    // Optimistically update UI; revert on error
     const previousTitle = conv.title;
     conv.title = newTitle;
+    this.titleError = '';
 
-    this.conversationsSvc
-      .updateTitle(conv.id, newTitle)
-      .pipe(
-        catchError((error) => {
-          console.error('Failed to update conversation title:', error);
-          // Revert title on error
-          conv.title = previousTitle;
-          this.editingConversationId = undefined;
-          return of(null);
-        })
-      )
-      .subscribe(() => {
-        // 204 No Content returns null body; we already updated optimistically
+    this.conversationsSvc.updateTitle(conv.id, newTitle).subscribe({
+      next: () => {
         this.editingConversationId = undefined;
-      });
+      },
+      error: () => {
+        conv.title = previousTitle;
+        this.editingConversationId = undefined;
+        this.titleError = 'Could not rename this conversation.';
+      }
+    });
   }
 }

@@ -11,6 +11,7 @@ import json
 import logging
 from typing import Dict, List, Optional
 
+from app.core.agents.graph_llm import active_graph_model
 from app.dependencies import get_openai_client_sync
 from app.models.core_state import (
     UserIntent,
@@ -354,9 +355,10 @@ Evaluate whether the user's request was satisfied by the execution above."""
 
         try:
             client = get_openai_client_sync()
-            logger.info("Evaluation assessing execution with model=%s", self.model)
+            model = active_graph_model(self.model)
+            logger.info("Evaluation assessing execution with model=%s", model)
             response = client.chat.completions.create(
-                model=self.model,
+                model=model,
                 messages=[
                     {"role": "system", "content": self.system_prompt},
                     {"role": "user", "content": context},
@@ -382,15 +384,15 @@ Evaluate whether the user's request was satisfied by the execution above."""
                     f"Could not parse JSON from response: {content[:200]}..."
                 )
 
-            # Validate next_action — default to finalize if LLM returns garbage
+            # Validate next_action — fail closed if the LLM returns garbage
             valid_actions = {"finalize", "retry_step", "revise_plan", "ask_user"}
-            next_action = data.get("next_action", "finalize")
+            next_action = data.get("next_action", "ask_user")
             if next_action not in valid_actions:
                 logger.warning(
-                    "LLM returned invalid next_action '%s', defaulting to 'finalize'",
+                    "LLM returned invalid next_action '%s', defaulting to 'ask_user'",
                     next_action,
                 )
-                next_action = "finalize"
+                next_action = "ask_user"
 
             # Validate overall_status
             valid_statuses = {"success", "failure", "needs_revision", "needs_retry"}

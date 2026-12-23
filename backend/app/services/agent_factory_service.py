@@ -45,6 +45,7 @@ from app.dependencies import get_local_chat_model
 from app.models.agent_models import AgentConfig
 from app.repository.agent_repository import get_agent
 from app.services.agent_mcp_service import get_agent_mcp_service
+from app.services.event_publisher import event_publisher
 from app.services.llm_provider import build_chat_model
 
 logger = logging.getLogger(__name__)
@@ -70,6 +71,14 @@ async def _plain_text_tool_results(request, handler):
         text = "\n".join(b["text"] for b in result.content)
         return result.model_copy(update={"content": text})
     return result
+
+
+async def _safe_emit(factory) -> None:
+    """Publish a lifecycle event without letting telemetry break the factory."""
+    try:
+        await factory()
+    except Exception as exc:  # pragma: no cover - defensive telemetry guard
+        logger.debug("Agent factory telemetry emit failed: %s", exc)
 
 
 class AgentInstance:
@@ -171,6 +180,7 @@ class AgentFactoryService:
 
         # Cache TTL (5 minutes default)
         self._instance_ttl = timedelta(minutes=instance_ttl_minutes)
+        self._pending_lifecycle: list[tuple[str, str]] = []
 
         # Get MCP service singleton
         self._mcp_service = get_agent_mcp_service()
@@ -238,6 +248,13 @@ class AgentFactoryService:
             # Cache the instance
             self._instance_cache[agent_id] = instance
             logger.info(f"Created and cached agent instance: {agent_id}")
+            await _safe_emit(
+                lambda: event_publisher.agent_started(
+                    agent_id=agent_id,
+                    action="ready",
+                    message=f"Agent {agent_id} ready",
+                )
+            )
         else:
             logger.warning(f"Agent {agent_id} not found in database")
 
@@ -483,12 +500,30 @@ class AgentFactoryService:
         """
 
         if agent_id:
+            existed = agent_id in self._instance_cache
             self._instance_cache.pop(agent_id, None)
             logger.info(f"Cleared cache for agent {agent_id}")
+            if existed:
+                self._pending_lifecycle.append((agent_id, "stopped"))
         else:
-            count = len(self._instance_cache)
+            stopped_ids = list(self._instance_cache)
+            count = len(stopped_ids)
             self._instance_cache.clear()
             logger.info(f"Cleared cache for {count} agents")
+            self._pending_lifecycle.extend((item, "stopped") for item in stopped_ids)
+
+    async def flush_lifecycle_events(self) -> None:
+        """Publish queued stop events after a synchronous cache clear."""
+        pending = list(self._pending_lifecycle)
+        self._pending_lifecycle.clear()
+        for agent_id, action in pending:
+            await _safe_emit(
+                lambda agent_id=agent_id, action=action: event_publisher.agent_complete(
+                    agent_id=agent_id,
+                    action=action,
+                    message=f"Agent {agent_id} {action}",
+                )
+            )
 
     def get_cache_stats(self) -> Dict[str, any]:
         """

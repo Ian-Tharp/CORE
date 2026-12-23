@@ -1,0 +1,69 @@
+.palette {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 12vh;
+}
+
+.palette__backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(3, 13, 26, 0.72);
+}
+
+.palette__panel {
+  position: relative;
+  width: min(32rem, calc(100vw - 2rem));
+  padding: 0.75rem;
+  border: 1px solid var(--core-border, rgba(120, 180, 160, 0.28));
+  background: var(--core-card-bg, #0a1628);
+}
+
+.palette__input {
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid rgba(0, 255, 200, 0.28);
+  background: rgba(3, 13, 26, 0.8);
+  color: var(--core-text-primary, #e8e8e8);
+  font-size: 0.95rem;
+}
+
+.palette__list {
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+  max-height: 18rem;
+  overflow: auto;
+}
+
+.palette__item {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0.4rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.palette__item:hover,
+.palette__item:focus-visible {
+  background: rgba(0, 255, 200, 0.08);
+}
+
+.palette__hint,
+.palette__empty {
+  color: var(--core-text-secondary, #9aa6c6);
+  font-size: 0.75rem;
+}
+
+.palette__empty {
+  padding: 0.55rem 0.4rem;
+}

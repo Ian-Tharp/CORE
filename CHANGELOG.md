@@ -3,6 +3,25 @@
 
 ---
 
+## Session: December 18, 2026 — ATLAS `/pipeline` contract
+
+### Serve the ATLAS cognition contract on the live engine
+`POST /pipeline` now wraps `core_graph_v2`. It composes bounded selected sources
+and conversation history, disables CORE tools unless ATLAS listed some, and
+redacts selected source bodies from persisted run snapshots. Writes are held for
+approval as on `/engine/run`. See `docs/adr/008-atlas-pipeline-contract.md`.
+
+**Upgrade notes:**
+- To let ATLAS jobs use tools in their workspaces, set `CORE_ATLAS_WORKSPACE_ROOTS` in
+  `backend/.env` to the ATLAS job workspace folder.
+- A run now stops at its first failed step so that Evaluation can judge it, and runs steps one at a
+  time. Set `config["per_step_eval"]` to `false` for the old parallel behavior.
+- `CORE_AUTH_DISABLED=true` now also opens the read (GET) routes. Routes that change something still
+  need the key, except the `/engine` run controls, which were already open.
+**Status:** ✅ Complete
+
+---
+
 ## Session: December 18, 2026 — Secure defaults
 
 ### A new install has its own API key

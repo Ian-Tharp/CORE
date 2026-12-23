@@ -17,6 +17,7 @@ Design documents and system architecture.
 - [ADR-005: Native Discord Bridge](adr/005-discord-bridge.md) — Discord ↔ Communication Commons bidirectional bridge
 - [ADR-006: Archive World/Creative-Studio logic out of CORE](adr/006-archive-world-logic-from-core.md) — Refocus CORE on the cognition kernel; world logic belongs in GPW/PWE
 - [ADR-007: Anthropic streaming provider](adr/007-anthropic-streaming-provider.md) — Anthropic as a first-class chat provider (incl. Claude Haiku 4.5)
+- [ADR-008: ATLAS `/pipeline` cognition contract](adr/008-atlas-pipeline-contract.md) — ATLAS-facing pipeline wrapper around the live engine graph
 
 ## API
 - [WebSocket Events](api/websocket-events.md) — WebSocket event types and payload schemas
@@ -70,6 +71,7 @@ UX philosophy and the design system.
 Project planning and feature backlogs.
 
 - [Backlog](roadmap/backlog.md) — General UI and backend task backlog
+- [CORE cognitive loop slices](roadmap/core-cognitive-loop-slices.md) — Tracked feature slices for the live C-O-R-E loop, Catalyst/Council modes, fractal nesting, and evaluation
 - [Command Deck & Cognition — Next Steps](roadmap/command-deck-cognition-next-steps.md) — Prioritized backlog after the command-deck rebuild + UI polish pass
 - [Communications Commons](roadmap/communications-commons.md) — Communication Commons feature roadmap
 - [Solarpunk Vision](roadmap/solarpunk-vision.md) — Long-term vision and UI/backend evolution plan

@@ -59,14 +59,14 @@ export class EnginePlaygroundComponent implements OnDestroy {
   // provider's models (LM Studio / Ollama) are loaded from the backend. The static
   // list is only a fallback for when the local provider can't be reached.
   public models: string[] = [
-    'gpt-5', 'gpt-4.1', 'gpt-4o', 'gpt-4o-mini', 'o3-mini'
+    'gpt-4o', 'gpt-4o-mini', 'gpt-4.1', 'gpt-5', 'o3-mini'
   ];
   public localProviderLabel = '';
   public modelByStep: Record<'Comprehension' | 'Orchestration' | 'Reasoning' | 'Evaluation', string> = {
-    Comprehension: 'gpt-5',
-    Orchestration: 'gpt-5',
-    Reasoning: 'gpt-5',
-    Evaluation: 'gpt-5'
+    Comprehension: 'gpt-4o',
+    Orchestration: 'gpt-4o',
+    Reasoning: 'gpt-4o',
+    Evaluation: 'gpt-4o'
   };
 
   comprehension?: StepResponse;
@@ -88,7 +88,16 @@ export class EnginePlaygroundComponent implements OnDestroy {
   public pendingApproval?: ConfirmationRequiredEvent;
   public approvalStatus = '';
   @ViewChild('approvalStatusEl') private _approvalStatusEl?: ElementRef<HTMLElement>;
+  public steerText = '';
+  public loopSentence = '';
+  public runIsPaused = false;
   private _coreSub?: import('rxjs').Subscription;
+
+  public get heldStepIds(): string[] {
+    return (this.coreState?.step_results ?? [])
+      .filter((result) => result.error === 'awaiting_hitl')
+      .map((result) => result.step_id);
+  }
 
   constructor(
     private readonly engine: EngineService,
@@ -180,7 +189,10 @@ export class EnginePlaygroundComponent implements OnDestroy {
         }
       },
       complete: () => { this._markEnd('Comprehension'); this.activeStepIndex = 1; },
-      error: () => this._markEnd('Comprehension')
+      error: () => {
+        this._markEnd('Comprehension');
+        this.loopSentence = 'Could not continue the playground comprehension step.';
+      }
     });
   }
 
@@ -204,7 +216,10 @@ export class EnginePlaygroundComponent implements OnDestroy {
         }
       },
       complete: () => { this._markEnd('Orchestration'); this.activeStepIndex = 2; },
-      error: () => this._markEnd('Orchestration')
+      error: () => {
+        this._markEnd('Orchestration');
+        this.loopSentence = 'Could not continue the playground orchestration step.';
+      }
     });
   }
 
@@ -229,7 +244,10 @@ export class EnginePlaygroundComponent implements OnDestroy {
         }
       },
       complete: () => { this._markEnd('Reasoning'); this.activeStepIndex = 3; },
-      error: () => this._markEnd('Reasoning')
+      error: () => {
+        this._markEnd('Reasoning');
+        this.loopSentence = 'Could not continue the playground reasoning step.';
+      }
     });
   }
 
@@ -255,7 +273,10 @@ export class EnginePlaygroundComponent implements OnDestroy {
         }
       },
       complete: () => this._markEnd('Evaluation'),
-      error: () => this._markEnd('Evaluation')
+      error: () => {
+        this._markEnd('Evaluation');
+        this.loopSentence = 'Could not continue the playground evaluation step.';
+      }
     });
   }
 
@@ -307,6 +328,7 @@ export class EnginePlaygroundComponent implements OnDestroy {
     this.coreEvents = [];
     this.coreState = undefined;
     this.currentCoreNode = 'Starting...';
+    this.runIsPaused = false;
     this.coreStartTime = performance.now();
     this.coreElapsedMs = 0;
     this.coreRunId = runId;
@@ -325,6 +347,14 @@ export class EnginePlaygroundComponent implements OnDestroy {
           this.currentCoreNode = event.node;
         } else if (event.event === 'complete') {
           this.currentCoreNode = 'COMPLETE';
+        } else if (event.event === 'paused') {
+          this.currentCoreNode = 'PAUSED';
+          this.loopSentence = event.loop || 'Paused';
+          this.runIsPaused = true;
+        } else if (event.event === 'aborted') {
+          this.currentCoreNode = 'ABORTED';
+          this.loopSentence = event.loop || 'Aborted';
+          this.runIsPaused = false;
         } else if (event.event === 'error') {
           this.currentCoreNode = 'ERROR';
         }
@@ -344,23 +374,16 @@ export class EnginePlaygroundComponent implements OnDestroy {
 
         // Fetch final state
         if (this.coreRunId) {
-          this.engine.getRunState(this.coreRunId).subscribe({
-            next: (state) => {
-              this.coreState = state;
-            },
-            error: (err) => {
-              console.error('Failed to fetch final CORE state:', err);
-            }
-          });
+          this._refreshCoreState();
         }
       },
       error: (err) => {
-        console.error('CORE execution stream error:', err);
         this.coreRunning = false;
         this.currentCoreNode = 'ERROR';
         if (this.approvalStatus) {
           this.approvalStatus = `The approved run did not finish: ${err?.message || String(err)}`;
         }
+        this.loopSentence = 'Could not continue the playground run.';
         this.coreEvents.push({
           event: 'error',
           error: err?.message || String(err),
@@ -451,12 +474,127 @@ export class EnginePlaygroundComponent implements OnDestroy {
       case 'complete':
         return `🎉 Complete: ${event.response}`;
 
+      case 'paused':
+        return `⏸ ${event.loop || 'Paused'}`;
+
+      case 'aborted':
+        return `⏹ ${event.loop || 'Aborted'}`;
+
       case 'error':
         return `❌ Error: ${event.error}`;
 
       default:
         return JSON.stringify(event);
     }
+  }
+
+  public pauseActiveRun(): void {
+    if (!this.coreRunId) {
+      return;
+    }
+    this.engine.pauseRun(this.coreRunId).subscribe({
+      next: (result) => {
+        this.loopSentence = result.loop || 'Paused';
+        this.runIsPaused = true;
+      },
+      error: () => {
+        this.loopSentence = 'Could not pause the playground run.';
+      }
+    });
+  }
+
+  public abortActiveRun(): void {
+    if (!this.coreRunId) {
+      return;
+    }
+    this.engine.abortRun(this.coreRunId).subscribe({
+      next: (result) => {
+        this.loopSentence = result.loop || 'Aborted';
+        this.coreRunning = false;
+        this.runIsPaused = false;
+      },
+      error: () => {
+        this.loopSentence = 'Could not abort the playground run.';
+      }
+    });
+  }
+
+  public steerActiveRun(): void {
+    const text = this.steerText.trim();
+    if (!this.coreRunId || !text) {
+      return;
+    }
+    this.engine.steerRun(this.coreRunId, text).subscribe({
+      next: () => {
+        this.loopSentence = `Steer recorded: ${text}`;
+        this.steerText = '';
+      },
+      error: () => {
+        this.loopSentence = 'Could not steer the playground run.';
+      }
+    });
+  }
+
+  public get runPaused(): boolean {
+    return this.runIsPaused || this.loopSentence === 'Paused';
+  }
+
+  public resumeActiveRun(): void {
+    if (!this.coreRunId || !this.runPaused) {
+      return;
+    }
+    this.engine.resumeRun(this.coreRunId).subscribe({
+      next: (result) => {
+        this.loopSentence = result.loop || '';
+        this.coreRunning = false;
+        this.runIsPaused = false;
+        this._refreshCoreState();
+      },
+      error: () => {
+        this.loopSentence = 'Could not resume the playground run.';
+        this.runIsPaused = true;
+      }
+    });
+  }
+
+  public approveHeldSteps(): void {
+    if (!this.coreRunId || this.heldStepIds.length === 0) {
+      return;
+    }
+    const runId = this.coreRunId;
+    this.engine.grantHitl(runId, this.heldStepIds).subscribe({
+      next: () => {
+        this.engine.resumeRun(runId).subscribe({
+          next: () => {
+            this._refreshCoreState();
+          },
+          error: () => {
+            this.loopSentence = 'Could not resume the approved playground run.';
+          }
+        });
+      },
+      error: () => {
+        this.loopSentence = 'Could not approve the held playground steps.';
+      }
+    });
+  }
+
+  private _refreshCoreState(): void {
+    if (!this.coreRunId) {
+      return;
+    }
+    this.engine.getRunState(this.coreRunId).subscribe({
+      next: (state) => {
+        this.coreState = state;
+        if (state.loop) {
+          this.loopSentence = state.loop;
+          this.runIsPaused = state.loop === 'Paused';
+        }
+      },
+      error: () => {
+        this.loopSentence = 'Could not refresh the playground run.';
+      }
+    });
   }
 
   public clear() {
@@ -468,6 +606,7 @@ export class EnginePlaygroundComponent implements OnDestroy {
     this.coreRunId = undefined;
     this.pendingApproval = undefined;
     this.approvalStatus = '';
+    this.runIsPaused = false;
   }
 
   public copy(text: string) {
