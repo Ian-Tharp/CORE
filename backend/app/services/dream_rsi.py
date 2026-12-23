@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Any, Callable, Dict, Iterable, List
+from collections import deque
+from typing import Any, Callable, Deque, Dict, Iterable, List
 
 from app.models.core_state import COREState
 
-_RECORDS: List[Dict[str, Any]] = []
+# ponytail: in memory, newest 1000 turns, lost on restart. Read core_runs instead
+# once replay re-runs turns for real.
+_RECORDS: Deque[Dict[str, Any]] = deque(maxlen=1000)
 
 
 def reset_turn_records() -> None:
@@ -36,7 +39,11 @@ def append_turn_record(state: COREState) -> Dict[str, Any]:
 
 
 def replay_policies(policies: Iterable[str]) -> Dict[str, Dict[str, Any]]:
-    """Score retry/revise/abstain/stop against recorded discrete outcomes."""
+    """Placeholder: gives every known policy the recorded baseline score.
+
+    It re-runs nothing, so ``never_worse`` is always true for them. Don't
+    promote anything on this result.
+    """
     scores: Dict[str, Dict[str, Any]] = {}
     finalized = [
         record

@@ -243,7 +243,7 @@ The human needs:
 | 4.3 | CORE runners for DS kinds | `llm_call`, `tool_call`, `spawn_subagent`, `wait_for_event` map to CORE without mutating the DS registry | done |
 | 4.4 | Evaluation judges graph traces | DS recorded runs feed CORE Evaluation | done |
 | 4.5 | Command-deck graph events | Graph-node `agent_activity` / `task_progress` light the deck without hiding C-O-R-E stages | done (Slice 1.14) |
-| 4.6 | Example-B A/B benchmark | Synthesized DS plan races a fixed baseline, scored by CORE Evaluation | done |
+| 4.6 | Example-B A/B benchmark | Synthesized DS plan races a fixed baseline, scored by CORE Evaluation | scoring helper only; no benchmark has been run |
 
 ## Slice 5 — Fractal nesting under tickets
 
@@ -259,9 +259,9 @@ Default remains one C-O-R-E turn with no children.
 
 | ID | Feature | Done when | Status |
 |---|---|---|---|
-| 6.1 | Post-turn append | After the turn, persist intent, gate, discrete eval actions, step pass/fail; live path is not delayed | done |
-| 6.2 | Offline replay | Alternative retry/revise/abstain/stop policies scored on discrete outcomes | done |
-| 6.3 | Frozen verifier | Promotion never uses live `quality_score` and never lets the candidate rewrite the judge | done |
+| 6.1 | Post-turn append | After the turn, persist intent, gate, discrete eval actions, step pass/fail; live path is not delayed | partial: kept in memory, lost on restart |
+| 6.2 | Offline replay | Alternative retry/revise/abstain/stop policies scored on discrete outcomes | placeholder: scores every policy the same |
+| 6.3 | Frozen verifier | Promotion never uses live `quality_score` and never lets the candidate rewrite the judge | helper only; nothing calls it yet |
 | 6.4 | Per-step eval and max retry | Reasoning can request Evaluation after a failed step; step retries and plan revisions stay capped | done |
 | 6.5 | Intelligence Layer ranking | Step logs rank and vectorize reusable answers without delaying the live turn | done |
 | 6.6 | Engine run viewer | Milestone 6 viewer shows plan, steps, logs, and SSE beyond the one-sentence loop | done |
