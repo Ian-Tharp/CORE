@@ -117,6 +117,7 @@ class TestRecordPipelineRunSchema:
             "intent_type",
             "task_category",
             "intent_confidence",
+            "gate_outcome",
             "plan_goal",
             "plan_step_count",
             "plan_revisions",
@@ -160,8 +161,10 @@ class TestRecordPipelineRunValues:
         """
         state = COREState(user_input="test")
         state.intent = _make_intent("task", "code")
+        state.gate_outcome = "proceed"
         entry = record_pipeline_run(state)
         assert entry["intent_type"] == "task"
+        assert entry["gate_outcome"] == "proceed"
         assert entry["task_category"] == "code"
         assert abs(entry["intent_confidence"] - 0.9) < 0.001
 

@@ -134,6 +134,15 @@ def get_openai_client(use_ollama: bool = True):
         return _get_openai_client()
 
 
+@lru_cache()
+def _get_openai_client_sync() -> OpenAI:
+    """Create and return an authenticated synchronous OpenAI client."""
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        raise RuntimeError("OPENAI_API_KEY environment variable not set.")
+    return OpenAI(api_key=api_key)
+
+
 def get_openai_client_sync(use_ollama: bool = True):
     """
     Get a synchronous OpenAI-compatible client.
@@ -142,15 +151,32 @@ def get_openai_client_sync(use_ollama: bool = True):
 
     Args:
         use_ollama: If True (default), use local Ollama. If False, use OpenAI API.
+            A bound graph run with ``provider=openai`` also selects the cloud client.
 
     Returns:
         OpenAI client configured for either Ollama or OpenAI API
     """
+    try:
+        from app.core.agents.graph_llm import uses_cloud_anthropic, uses_cloud_openai
+
+        if uses_cloud_anthropic():
+            return _get_anthropic_openai_compat_sync()
+        if uses_cloud_openai():
+            return _get_openai_client_sync()
+    except Exception:
+        pass
     if use_ollama:
         return get_ollama_client_sync()
-    else:
-        # For now, only Ollama sync client is implemented
-        raise NotImplementedError("Synchronous OpenAI API client not yet implemented")
+    return _get_openai_client_sync()
+
+
+@lru_cache()
+def _get_anthropic_openai_compat_sync() -> OpenAI:
+    """Synchronous OpenAI-compatible client for Anthropic's Messages gateway."""
+    api_key = os.getenv("ANTHROPIC_API_KEY")
+    if not api_key:
+        raise RuntimeError("ANTHROPIC_API_KEY environment variable not set.")
+    return OpenAI(base_url="https://api.anthropic.com/v1", api_key=api_key)
 
 
 @lru_cache()
@@ -670,6 +696,23 @@ async def setup_db_schema() -> None:
             await conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_core_run_events_created_at ON core_run_events(created_at)"
             )
+            # Older live databases used user_input; keep both columns in sync.
+            await conn.execute(
+                "ALTER TABLE core_runs ADD COLUMN IF NOT EXISTS input_text TEXT"
+            )
+            await conn.execute("""
+                DO $$
+                BEGIN
+                    IF EXISTS (
+                        SELECT 1 FROM information_schema.columns
+                        WHERE table_name = 'core_runs' AND column_name = 'user_input'
+                    ) THEN
+                        UPDATE core_runs
+                        SET input_text = COALESCE(input_text, user_input)
+                        WHERE input_text IS NULL;
+                    END IF;
+                END $$;
+                """)
 
             # -----------------------------------------------------------------
             # Health Snapshots: persistent health check history

@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { provideHttpClient } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 
 import { LandingPageComponent } from './landing-page.component';
 import { SystemMonitorService } from '../services/system-monitor/system-monitor.service';
@@ -25,6 +26,8 @@ describe('LandingPageComponent', () => {
     startInstancePolling: jest.Mock;
     startSystemHealthPolling: jest.Mock;
     activities$: ReturnType<typeof of>;
+    instances$: BehaviorSubject<unknown[]>;
+    getInstances: jest.Mock;
   };
   let discordBridgeService: { indicator$: ReturnType<typeof of> };
   let agentLibraryService: { getAgents: jest.Mock };
@@ -48,6 +51,7 @@ describe('LandingPageComponent', () => {
     };
 
     instanceService = {
+      instances$: new BehaviorSubject<unknown[]>([]),
       getInstances: jest.fn().mockReturnValue(of([])),
       getSystemHealth: jest.fn().mockReturnValue(of({
         status: 'healthy',
@@ -92,6 +96,7 @@ describe('LandingPageComponent', () => {
       imports: [LandingPageComponent, NoopAnimationsModule],
       providers: [
         provideRouter([]),
+        provideHttpClient(),
         { provide: SystemMonitorService, useValue: systemMonitorService },
         { provide: InstanceService, useValue: instanceService },
         { provide: MatSnackBar, useValue: { open: jest.fn() } },
@@ -118,5 +123,50 @@ describe('LandingPageComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Tools & Integrations');
     expect(fixture.nativeElement.textContent).toContain('Discord Gateway');
     expect(fixture.nativeElement.textContent).toContain('Connected');
+  });
+
+  it('updates the roster from the live instance stream without waiting for the poll', () => {
+    instanceService.instances$.next([
+      {
+        id: 'inst-1',
+        container_id: 'cid-1',
+        agent_id: 'researcher-1',
+        agent_role: 'researcher',
+        status: 'ready',
+        resource_profile: {},
+        capabilities: [],
+        created_at: '2026-12-19T00:00:00Z'
+      }
+    ]);
+    fixture.detectChanges();
+
+    expect(component.activeAgents.length).toBe(1);
+    expect(fixture.nativeElement.textContent).toContain('researcher-1');
+  });
+
+  it('opens a stage detail panel for the selected pipeline stage', () => {
+    component.onStageSelected({
+      id: 'reasoning',
+      label: 'Reasoning',
+      state: 'idle'
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Stage detail');
+    expect(fixture.nativeElement.textContent).toContain('Reasoning');
+    expect(fixture.nativeElement.textContent).toContain('idle');
+  });
+
+  it('renders the council chamber in its folded idle state', () => {
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Council Chamber');
+    expect(fixture.nativeElement.textContent).toContain('Council stays folded');
+  });
+
+  it('opens the command palette with Ctrl+K', () => {
+    component.onWindowKeydown(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Open conversations');
+    expect(fixture.nativeElement.textContent).toContain('Approve this action');
   });
 });

@@ -291,19 +291,33 @@ class CatalystService:
     async def auto_catalyst(
         self,
         prompt: str,
-        count: int = 5,
+        count: int = 4,
         config: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Run the full Divergence → Convergence → Synthesis pipeline end-to-end.
 
-        Returns the complete session dict including all phase outputs.
+        A plurality window always opens first. Harvesting D-C-S in one shot is
+        no longer the default, and the wave stays capped at four candidates.
         """
+        from app.services.catalyst_wave import MAX_WAVE_SIZE, run_catalyst_wave
+
+        config = dict(config or {})
         session_meta = self.start_session(prompt, config)
         session_id = session_meta["session_id"]
+        wave = run_catalyst_wave(prompt)
+        session = self._sessions.get(session_id)
+        if session:
+            session.config["catalyst_wave"] = wave
+            session.config["plurality_window_closed"] = bool(wave.get("window_closed"))
 
         try:
-            # Phase 1
-            ideas = await self.run_divergence(session_id, prompt, count=count)
+            if not wave.get("window_closed"):
+                raise RuntimeError(
+                    "Catalyst plurality window must close before synthesis"
+                )
+            ideas = await self.run_divergence(
+                session_id, prompt, count=min(count, MAX_WAVE_SIZE)
+            )
 
             # Phase 2
             convergence = await self.run_convergence(session_id, ideas)

@@ -1,4 +1,25 @@
 <div class="deck-shell">
+  <app-command-palette
+    [open]="paletteOpen()"
+    [actions]="paletteActions()"
+    (closed)="closePalette()"
+    (chosen)="runPaletteAction($event)"></app-command-palette>
+  @if (heldStepCount > 0) {
+    <div class="hitl-gate" role="status">
+      <span>{{ loopSentence || 'A step is waiting for approval.' }}</span>
+      <button mat-raised-button color="primary" type="button" (click)="approveHeldSteps()" aria-label="Approve this action">
+        Approve this action
+      </button>
+    </div>
+  }
+  @if (runPaused) {
+    <div class="hitl-gate" role="status">
+      <span>{{ loopSentence || 'Paused' }}</span>
+      <button mat-raised-button color="primary" type="button" (click)="resumeActiveRun()" aria-label="Resume the current run">
+        Resume
+      </button>
+    </div>
+  }
   <!-- Loading / boot overlay -->
   @if (dashboardState.loading) {
     <div class="boot-overlay">
@@ -159,6 +180,32 @@
                 [stages]="pipelineStages()"
                 [selectedStageId]="selectedStage()"
                 (stageSelected)="onStageSelected($event)"></app-cognition-graph>
+              @if (selectedStageDetail(); as detail) {
+                <aside class="stage-detail" aria-live="polite">
+                  <div class="stage-detail__head">
+                    <h3 class="stage-detail__title">Stage detail</h3>
+                    <button mat-icon-button type="button" aria-label="Close stage detail" (click)="closeStageDetail()">
+                      <mat-icon>close</mat-icon>
+                    </button>
+                  </div>
+                  <p class="stage-detail__stage">{{ detail.label }} · {{ detail.state }}</p>
+                  <p class="stage-detail__meta">Action: {{ detail.latestAction }}</p>
+                  <p class="stage-detail__output">{{ detail.latestMessage }}</p>
+                  @if (detail.progressPct !== null) {
+                    <p class="stage-detail__meta">Progress: {{ detail.progressPct }}%</p>
+                  }
+                  @if (detail.agents.length) {
+                    <ul class="stage-detail__agents">
+                      @for (agent of detail.agents; track agent.id) {
+                        <li>{{ agent.label }}</li>
+                      }
+                    </ul>
+                  } @else {
+                    <p class="stage-detail__meta">No agents attached to this stage.</p>
+                  }
+                </aside>
+              }
+              <app-council-chamber [session]="cognitionStore.council()"></app-council-chamber>
             </div>
 
             <div class="vitals-cluster">

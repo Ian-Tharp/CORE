@@ -43,6 +43,10 @@ def _isolate(monkeypatch):
     reset_telemetry()
     monkeypatch.setattr(cg, "record_pipeline_run", MagicMock())
     monkeypatch.setattr(cg, "_core_graph_instance", None)
+    monkeypatch.setattr(
+        "app.dependencies.get_openai_client_sync",
+        MagicMock(side_effect=RuntimeError("offline test")),
+    )
     yield
     reset_telemetry()
 
@@ -138,7 +142,8 @@ class TestFullPipeline:
         final = _run(core, "hello there")
 
         assert final.execution_history == ["comprehension", "conversation"]
-        assert "hello there" in final.response
+        assert final.response
+        assert "I understand you're saying" not in final.response
         core.orchestration_agent.create_plan.assert_not_called()
 
     def test_clarify_gate_surfaces_gate_message_without_planning(self, core):
@@ -285,9 +290,27 @@ class TestComprehensionNode:
         state = core.comprehension_node(COREState(user_input="x"))
 
         assert state.errors == ["Comprehension failed: llm down"]
-        assert state.intent.type == "conversation"
-        assert state.intent.confidence == 0.5
+        assert state.intent.type == "clarification"
+        assert state.intent.confidence == 0.0
+        assert state.gate_outcome == "clarify"
+        assert "comprehension was unavailable" in (state.gate_message or "")
+        assert state.refusal is not None
         assert core.route_from_comprehension(state) == "conversation"
+
+    def test_swallowed_classifier_error_fail_closes_the_gate(self, core):
+        core.comprehension_agent.analyze_intent.return_value = UserIntent(
+            type="clarification",
+            description="Error in comprehension: 429 credits exhausted",
+            confidence=0.0,
+        )
+
+        state = core.comprehension_node(COREState(user_input="hello"))
+
+        assert state.gate_outcome == "clarify"
+        assert state.gate_message
+        assert state.intent.type == "clarification"
+        assert core.route_from_comprehension(state) == "conversation"
+        core.comprehension_agent.detect_ambiguities.assert_not_called()
 
     def test_detected_ambiguities_are_merged_without_duplicates(
         self, core, gate_proceed
@@ -384,13 +407,13 @@ class TestReasoningNode:
 
 
 class TestEvaluationNode:
-    def test_agent_exception_defaults_to_finalize_to_avoid_loops(self, core):
+    def test_agent_exception_asks_user_instead_of_finalizing(self, core):
         core.evaluation_agent.evaluate_execution.side_effect = RuntimeError("judge")
         state = core.evaluation_node(COREState(user_input="x", plan=_plan()))
 
         assert state.errors == ["Evaluation failed: judge"]
-        assert state.eval_result.next_action == "finalize"
-        assert state.eval_result.overall_status == "success"
+        assert state.eval_result.next_action == "ask_user"
+        assert state.eval_result.overall_status == "failure"
         assert core.route_from_evaluation(state) == "conversation"
 
     def test_none_evaluation_routes_to_conversation(self, core):
@@ -427,7 +450,8 @@ class TestConversationNode:
         state = core.conversation_node(
             COREState(user_input="hi", intent=_intent("conversation"))
         )
-        assert "hi" in state.response
+        assert state.response
+        assert "I understand you're saying" not in state.response
         assert state.errors == []
 
     def test_no_plan_or_eval_gives_default_message(self, core):

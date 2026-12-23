@@ -8,6 +8,8 @@ Responsibilities:
 - Produce artifacts and intermediate results
 """
 
+import contextvars
+import copy
 import os
 import time
 import logging
@@ -17,6 +19,7 @@ from datetime import datetime
 
 import httpx
 
+from app.core.agents.graph_llm import active_graph_model
 from app.dependencies import get_openai_client_sync
 from app.models.core_state import (
     ExecutionPlan,
@@ -34,6 +37,32 @@ _DEP_FAILED = "Dependency failed"
 _AWAITING = "Awaiting confirmation"
 
 logger = logging.getLogger(__name__)
+
+AWAITING_HITL = "awaiting_hitl"
+
+_TOOL_ALIASES = {
+    "file_ops": "file_operations",
+    "files": "file_operations",
+    "file": "file_operations",
+}
+
+
+def _canonical_tool_name(tool_name: Optional[str]) -> Optional[str]:
+    if not tool_name:
+        return None
+    normalized = tool_name.lower().strip()
+    return _TOOL_ALIASES.get(normalized, normalized)
+
+
+def _normalize_tool_allowlist(
+    allowed_tools: Optional[List[str]],
+) -> Optional[Set[str]]:
+    if allowed_tools is None:
+        return None
+    return {
+        name for name in (_canonical_tool_name(item) for item in allowed_tools) if name
+    }
+
 
 _CORE_BASE_URL = os.getenv("CORE_BASE_URL", "http://localhost:8001")
 _KB_MIN_SIMILARITY = 0.30
@@ -148,6 +177,11 @@ class ReasoningAgent:
         action_guard: Optional[ActionGuard] = None,
         prior_results: Optional[List[StepResult]] = None,
         resume_steps: Optional[Set[str]] = None,
+        hitl_grants: Optional[Set[str]] = None,
+        allowed_tools: Optional[List[str]] = None,
+        tool_dispatcher: Optional[ToolDispatcher] = None,
+        override_dispatcher: bool = False,
+        stop_on_failure: bool = False,
     ) -> List[StepResult]:
         """
         Execute the plan respecting dependency ordering.
@@ -155,6 +189,8 @@ class ReasoningAgent:
         Steps with no mutual dependencies are executed in parallel within
         each "wave" (topological level). A step whose dependency did not
         succeed (or never ran, in a cycle) is not run: the dependency latch.
+        With ``stop_on_failure``, steps run one at a time and the first failed
+        deterministic check halts the rest, so Evaluation can judge it at once.
 
         Args:
             plan: The execution plan to run
@@ -171,14 +207,42 @@ class ReasoningAgent:
                 its dependency-blocked dependents can resume.
             resume_steps: Run only these steps (an approved re-run), checking
                 their dependencies against ``prior_results``.
+            hitl_grants: Step ids the human approved. Only used without an
+                ``action_guard``: then a ``requires_hitl`` step with no grant
+                is not run. A guard decides every hold by itself, so a step
+                grant can never release a write.
+            allowed_tools: Optional dispatcher-root allowlist. None means no
+                extra restriction beyond ``enable_tools``. With a list, steps
+                that need no tool still run when ``enable_tools`` is False.
+            tool_dispatcher: Optional per-run dispatcher, used when ATLAS
+                supplies a job workspace. ``None`` with
+                ``override_dispatcher=True`` disables tool dispatch.
+            override_dispatcher: When True, use ``tool_dispatcher`` for this
+                run instead of the agent default.
+            stop_on_failure: Halt remaining steps after the first failed
+                deterministic check. A held step is not a failure. A retry also
+                runs the steps that the halt left out.
 
         Returns:
             List of StepResult objects in plan order (skipped steps included).
             On a retry: the retried step plus any dependents it resumed.
             On an approved re-run: the resumed steps.
         """
+        # The agent is shared by concurrent runs, so this run's dispatcher and
+        # allowlist live on a copy, never on the agent itself.
+        run = copy.copy(self)
+        run._active_allowlist = _normalize_tool_allowlist(allowed_tools)
+        if override_dispatcher:
+            if tool_dispatcher is None:
+                enable_tools = False
+            else:
+                run.tool_dispatcher = tool_dispatcher
+
         guard = action_guard if action_guard is not None else ActionGuard(confirm=False)
+        grants = set(hitl_grants or ()) if action_guard is None else None
         plan_ids = {s.id for s in plan.steps}
+        steps = plan.steps
+        known: Dict[str, StepResult] = {}
 
         if start_from_step or resume_steps is not None:
             prior = {r.step_id: r for r in (prior_results or [])}
@@ -190,16 +254,23 @@ class ReasoningAgent:
                 rerun = {start_from_step} | self._resumable_dependents(
                     plan.steps, start_from_step, prior
                 )
-            subset = [s for s in plan.steps if s.id in rerun]
-            for step in subset:
+            if stop_on_failure and prior:
+                # Steps an earlier pass never reached because it halted.
+                rerun |= plan_ids - prior.keys()
+            steps = [s for s in plan.steps if s.id in rerun]
+            for step in steps:
                 step.status = "pending"
             known = {k: v for k, v in prior.items() if k not in rerun}
-            return self._execute_with_parallelism(
-                subset, enable_tools, refusal_latch, guard, known, plan_ids
-            )
 
-        return self._execute_with_parallelism(
-            plan.steps, enable_tools, refusal_latch, guard, {}, plan_ids
+        return run._execute_with_parallelism(
+            steps,
+            enable_tools,
+            refusal_latch,
+            guard,
+            known,
+            plan_ids,
+            grants,
+            stop_on_failure,
         )
 
     @staticmethod
@@ -273,6 +344,8 @@ class ReasoningAgent:
         guard: Optional[ActionGuard] = None,
         known_results: Optional[Dict[str, StepResult]] = None,
         plan_ids: Optional[Set[str]] = None,
+        hitl_grants: Optional[Set[str]] = None,
+        stop_on_failure: bool = False,
     ) -> List[StepResult]:
         """Execute steps wave by wave; run each wave in parallel.
 
@@ -284,13 +357,19 @@ class ReasoningAgent:
         waves = self._build_execution_waves(steps)
         results_by_id: Dict[str, StepResult] = dict(known_results or {})
         plan_ids = plan_ids if plan_ids is not None else {s.id for s in steps}
+        halted = False
+
+        def latched() -> bool:
+            return refusal_latch is not None and refusal_latch.active
+
+        from app.evaluation.step_checks import check_step
 
         for wave in waves:
             runnable = []
             for step in wave:
                 # After a refusal, every remaining step goes to the guard so it
                 # is recorded as blocked (not merely dependency-skipped).
-                if refusal_latch is not None and refusal_latch.active:
+                if latched():
                     runnable.append(step)
                     continue
                 blocked = self._dependency_block(step, results_by_id, plan_ids)
@@ -298,6 +377,8 @@ class ReasoningAgent:
                     runnable.append(step)
                     continue
                 cause, detail = blocked
+                if halted and cause not in results_by_id:
+                    continue  # not reached because of the halt; a retry runs it
                 record = guard.block_dependent(step, cause, detail)
                 logger.info("Not running step '%s': %s", step.name, record.reason)
                 step.status = "skipped"
@@ -317,11 +398,18 @@ class ReasoningAgent:
             if not runnable:
                 continue
 
-            if len(runnable) == 1:
-                # No parallelism overhead for single step
-                result = self._run_step(runnable[0], enable_tools, refusal_latch, guard)
-                self._apply_step_status(runnable[0], result)
-                results_by_id[runnable[0].id] = result
+            if stop_on_failure or len(runnable) == 1:
+                for step in runnable:
+                    if halted and not latched():
+                        break
+                    result = self._run_step(
+                        step, enable_tools, refusal_latch, guard, hitl_grants
+                    )
+                    self._apply_step_status(step, result)
+                    results_by_id[step.id] = result
+                    held = (result.error or "").startswith(_AWAITING)
+                    if stop_on_failure and not held:
+                        halted = halted or not check_step(step, result).passed
             else:
                 # Execute wave in parallel
                 logger.info(
@@ -333,7 +421,13 @@ class ReasoningAgent:
                 ) as executor:
                     future_to_step = {
                         executor.submit(
-                            self._run_step, step, enable_tools, refusal_latch, guard
+                            contextvars.copy_context().run,
+                            self._run_step,
+                            step,
+                            enable_tools,
+                            refusal_latch,
+                            guard,
+                            hitl_grants,
                         ): step
                         for step in runnable
                     }
@@ -383,6 +477,7 @@ class ReasoningAgent:
         enable_tools: bool,
         refusal_latch: Optional[RefusalLatch] = None,
         guard: Optional[ActionGuard] = None,
+        hitl_grants: Optional[Set[str]] = None,
     ) -> StepResult:
         """Run one step behind the abstention guard and the confirm tier.
 
@@ -403,12 +498,20 @@ class ReasoningAgent:
                     error=f"Blocked: {blocked.reason}",
                 )
 
+        # One name per tool from here on: the guard, the allowlist and the
+        # dispatcher must all see the same one.
+        tool = _canonical_tool_name(step.tool)
+        dispatchable = bool(tool) and tool in self.tool_dispatcher.available_tools
+        if dispatchable:
+            step.tool = tool
+        allowlist = getattr(self, "_active_allowlist", None)
+
         # Confirm tier: only for steps the dispatcher would actually run.
         if (
             guard is not None
             and enable_tools
-            and step.tool
-            and step.tool in self.tool_dispatcher.available_tools
+            and dispatchable
+            and (allowlist is None or tool in allowlist)
         ):
             held = guard.check_confirmation(step)
             if held is not None:
@@ -426,6 +529,20 @@ class ReasoningAgent:
                     logs=[f"Held for confirmation: {why}"],
                     error=f"{_AWAITING}: {held.capability_id}",
                 )
+
+        if (
+            hitl_grants is not None
+            and step.requires_hitl
+            and step.id not in hitl_grants
+        ):
+            logger.info("Holding step '%s' for human approval", step.name)
+            return StepResult(
+                step_id=step.id,
+                status="failure",
+                outputs={},
+                logs=[f"Awaiting human approval for {step.name}"],
+                error=AWAITING_HITL,
+            )
 
         result = self._execute_step(step, enable_tools)
 
@@ -457,6 +574,9 @@ class ReasoningAgent:
         """Synchronise step.status with the StepResult outcome."""
         if step.status == "skipped":
             return  # blocked by the abstention guard; keep it visible as skipped
+        if result.error == AWAITING_HITL:
+            step.status = "pending"
+            return
         if result.status == "success":
             step.status = "completed"
         elif result.status == "failure":
@@ -464,7 +584,12 @@ class ReasoningAgent:
         else:
             step.status = "completed"
 
-    def _execute_step(self, step: PlanStep, enable_tools: bool) -> StepResult:
+    def _execute_step(
+        self,
+        step: PlanStep,
+        enable_tools: bool,
+        allowed_tools: Optional[Set[str]] = None,
+    ) -> StepResult:
         """Execute a single plan step."""
         start_time = time.time()
 
@@ -473,14 +598,29 @@ class ReasoningAgent:
             step.started_at = datetime.utcnow()
 
             dispatched = None
-            if not enable_tools:
+            tool_name = _canonical_tool_name(step.tool) if step.tool else None
+            if allowed_tools is None:
+                allowed_tools = getattr(self, "_active_allowlist", None)
+            if (
+                tool_name
+                and allowed_tools is not None
+                and tool_name not in allowed_tools
+            ):
+                raise RuntimeError(
+                    f"Tool '{tool_name}' is not in the allowlist for this run"
+                )
+            if not enable_tools and allowed_tools is None:
                 outputs = {"result": f"Simulated execution of: {step.description}"}
                 artifacts = []
                 logs = [f"Dry-run: Would execute {step.name}"]
-            elif step.tool and step.tool in self.tool_dispatcher.available_tools:
-                dispatched = step.tool
-                outputs = self.tool_dispatcher.dispatch(step.tool, step.params)
-                artifacts = self.tool_dispatcher.get_artifacts(step.tool, outputs)
+            elif (
+                enable_tools
+                and tool_name
+                and tool_name in self.tool_dispatcher.available_tools
+            ):
+                dispatched = tool_name
+                outputs = self.tool_dispatcher.dispatch(tool_name, step.params)
+                artifacts = self.tool_dispatcher.get_artifacts(tool_name, outputs)
                 tool_status = outputs.get("status", "success")
                 logs = [
                     f"Executing {step.name}",
@@ -564,7 +704,7 @@ Please complete this step and provide the result. Be concise and direct."""
             logger.info(f"LLM prompt for step '{step.name}': {prompt}")
 
             response = client.chat.completions.create(
-                model=self.model,
+                model=active_graph_model(self.model),
                 messages=[
                     {
                         "role": "system",

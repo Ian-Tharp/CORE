@@ -41,7 +41,7 @@ class AutoCatalystRequest(BaseModel):
     """Request for a full D→C→S pipeline run."""
 
     prompt: str = Field(..., description="Creative prompt to explore")
-    count: int = Field(default=5, ge=1, le=10, description="Number of divergent ideas")
+    count: int = Field(default=4, ge=1, le=4, description="Number of divergent ideas")
     config: Optional[Dict[str, Any]] = Field(
         default=None, description="Optional model/config overrides"
     )

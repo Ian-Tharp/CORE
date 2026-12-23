@@ -37,7 +37,8 @@ class EmbeddingService:
     async def initialize(self) -> None:
         """Initialize the embedding service and verify model availability."""
         try:
-            self.client = get_ollama_client()
+            # Startup discovery should fail immediately when the local embedder is down.
+            self.client = get_ollama_client().with_options(max_retries=0)
 
             if self._model_explicit:
                 # Trust the explicitly-configured model (EMBEDDING_MODEL).
@@ -145,13 +146,11 @@ class EmbeddingService:
             if response.data:
                 embedding = response.data[0].embedding
                 return embedding
-            else:
-                raise RuntimeError("No embedding data returned")
+            raise RuntimeError("No embedding data returned")
 
         except Exception as e:
             logger.error(f"Failed to generate embedding for text: {str(e)[:100]}")
-            # Return zero vector as fallback
-            return [0.0] * self.dimensions
+            raise RuntimeError("Embedding generation failed") from e
 
     async def generate_embeddings_batch(
         self, texts: List[str], batch_size: int = 10
@@ -195,9 +194,7 @@ class EmbeddingService:
 
             except Exception as e:
                 logger.error(f"Failed to process batch {i//batch_size + 1}: {e}")
-                # Add zero vectors for failed batch
-                batch_embeddings = [[0.0] * self.dimensions] * len(batch)
-                all_embeddings.extend(batch_embeddings)
+                raise
 
         return all_embeddings
 

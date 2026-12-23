@@ -184,6 +184,17 @@ def test_reasons_combine():
     assert fault_reasons(s) == ["errors", "eval_failure", "step_failure"]
 
 
+def test_failing_step_checks_are_a_fault():
+    s = COREState(
+        user_input="x",
+        step_results=[StepResult(step_id="s1", status="success", outputs={"ok": True})],
+        step_checks=[
+            {"step_id": "s1", "passed": False, "failures": ["schema_mismatch"]}
+        ],
+    )
+    assert fault_reasons(s) == ["step_check_failure"]
+
+
 # --------------------------------------------------------------------------
 # End-to-end through the compiled graph
 # --------------------------------------------------------------------------
@@ -213,7 +224,11 @@ def test_flag_on_faulting_run_writes_exactly_one_report(faults_dir, monkeypatch)
     assert report.run_id == state.run_id
     assert report.input == FAULT_INPUT
     assert report.metadata["source"] == "core_graph_v2"
-    assert report.metadata["fault_reasons"] == ["eval_failure", "step_failure"]
+    assert report.metadata["fault_reasons"] == [
+        "eval_failure",
+        "step_failure",
+        "step_check_failure",
+    ]
     assert report.metadata["eval_status"] == "failure"
     assert any(s.name == "s1" and s.status == "failure" for s in report.steps)
     assert report.actual == state.response

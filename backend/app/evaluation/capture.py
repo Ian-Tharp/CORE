@@ -40,6 +40,8 @@ def fault_reasons(state: Any) -> List[str]:
       evaluation crashes that the graph papers over with a default "success".
     - ``eval_failure``: the evaluator judged the run a failure.
     - ``step_failure``: at least one plan step failed.
+    - ``step_check_failure``: a deterministic per-step check did not pass,
+      including schema mismatches on an otherwise successful step.
     - ``unresolved_evaluation``: the run ended while the evaluator still asked
       to revise/retry, i.e. the plan-revision loop guard forced finalization.
     - ``unsupported_claims``: an action claim in the output that no dispatched
@@ -65,6 +67,12 @@ def fault_reasons(state: Any) -> List[str]:
         for r in (getattr(state, "step_results", None) or [])
     ):
         reasons.append("step_failure")
+    if any(
+        not check.get("passed", True)
+        for check in (getattr(state, "step_checks", None) or [])
+        if isinstance(check, dict)
+    ):
+        reasons.append("step_check_failure")
     if ev is not None and getattr(ev, "next_action", None) in _UNRESOLVED_ACTIONS:
         reasons.append("unresolved_evaluation")
     return reasons

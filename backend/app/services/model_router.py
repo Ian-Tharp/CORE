@@ -407,6 +407,7 @@ class ModelRouter:
         temperature: float = 0.7,
         max_tokens: Optional[int] = None,
         tools: Optional[List[Dict]] = None,
+        _visited: Optional[set[str]] = None,
         **kwargs,
     ) -> Dict[str, Any]:
         """
@@ -427,6 +428,8 @@ class ModelRouter:
         if not config:
             raise ValueError(f"Unknown model: {model_id}")
 
+        visited = _visited if _visited is not None else set()
+        visited.add(model_id)
         start_time = time.time()
 
         try:
@@ -520,21 +523,24 @@ class ModelRouter:
             except Exception:
                 pass
 
-            # Try fallback
+            # Try each fallback once. Recursive complete() without a visited
+            # set ping-pongs between the first two failing models forever.
             for fallback_id in self.fallback_chain:
-                if fallback_id != model_id:
-                    logger.info(f"Trying fallback model: {fallback_id}")
-                    try:
-                        return await self.complete(
-                            fallback_id,
-                            messages,
-                            temperature,
-                            max_tokens,
-                            tools,
-                            **kwargs,
-                        )
-                    except Exception:
-                        continue
+                if fallback_id in visited:
+                    continue
+                logger.info(f"Trying fallback model: {fallback_id}")
+                try:
+                    return await self.complete(
+                        fallback_id,
+                        messages,
+                        temperature,
+                        max_tokens,
+                        tools,
+                        _visited=visited,
+                        **kwargs,
+                    )
+                except Exception:
+                    continue
 
             raise
 

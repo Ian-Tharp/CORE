@@ -17,6 +17,7 @@ Schema per entry:
         "intent_type":      str | None,
         "task_category":    str | None,
         "intent_confidence": float | None,
+        "gate_outcome":     str | None,
         "plan_goal":        str | None,
         "plan_step_count":  int,
         "plan_revisions":   int,
@@ -72,6 +73,7 @@ def record_pipeline_run(state: "COREState") -> dict:
         "intent_type": state.intent.type if state.intent else None,
         "task_category": state.intent.task_category if state.intent else None,
         "intent_confidence": (float(state.intent.confidence) if state.intent else None),
+        "gate_outcome": state.gate_outcome,
         # Plan
         "plan_goal": state.plan.goal if state.plan else None,
         "plan_step_count": len(state.plan.steps) if state.plan else 0,

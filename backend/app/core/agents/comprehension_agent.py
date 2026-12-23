@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Optional
 
 import httpx
 
+from app.core.agents.graph_llm import active_graph_model
 from app.dependencies import get_openai_client_sync
 from app.models.core_state import UserIntent
 from app.utils.json_repair import safe_json_loads, extract_json_object
@@ -139,6 +140,13 @@ Respond in JSON format:
             logger.debug("check_knowledge_base: no API key available, skipping RAG")
             return None
 
+        from app.services.recent_query_cache import get_recent_query_cache
+
+        cache_payload = {"query": query, "limit": top_k}
+        cached = get_recent_query_cache().get("kb.semantic-search", cache_payload)
+        if isinstance(cached, str) and cached:
+            return cached
+
         try:
             with httpx.Client(timeout=5.0) as client:
                 resp = client.post(
@@ -176,7 +184,9 @@ Respond in JSON format:
             if not lines:
                 return None
 
-            return "Relevant knowledge base context:\n" + "\n".join(lines)
+            context = "Relevant knowledge base context:\n" + "\n".join(lines)
+            get_recent_query_cache().put("kb.semantic-search", cache_payload, context)
+            return context
 
         except Exception as exc:
             # KB lookup is best-effort — never block comprehension
@@ -197,7 +207,8 @@ Respond in JSON format:
         Returns:
             UserIntent object with classification and metadata
         """
-        logger.info(f"Comprehension analyzing: '{user_input}' with model={self.model}")
+        model = active_graph_model(self.model)
+        logger.info(f"Comprehension analyzing: '{user_input}' with model={model}")
         client = get_openai_client_sync()
 
         # RAG: inject KB context into system prompt before LLM call.
@@ -210,8 +221,19 @@ Respond in JSON format:
             )
             rag_context = None
         system_content = self.system_prompt
+        try:
+            from app.services.tool_inventory import build_tool_inventory_context
+
+            inventory_context = build_tool_inventory_context(
+                user_input, registry=self.registry
+            )
+        except Exception as exc:
+            logger.debug("tool inventory lookup failed (non-critical): %s", exc)
+            inventory_context = None
+        if inventory_context:
+            system_content = f"{system_content}\n\n{inventory_context}"
         if rag_context:
-            system_content = self.system_prompt + f"\n\n{rag_context}"
+            system_content = f"{system_content}\n\n{rag_context}"
             logger.debug(
                 "Injected RAG context (%d chars) into comprehension prompt",
                 len(rag_context),
@@ -219,7 +241,7 @@ Respond in JSON format:
 
         try:
             response = client.chat.completions.create(
-                model=self.model,
+                model=model,
                 messages=[
                     {"role": "system", "content": system_content},
                     {"role": "user", "content": user_input},
@@ -267,12 +289,13 @@ Respond in JSON format:
             return intent
 
         except Exception as e:
-            # Fallback to safe defaults on error
+            # Do not pretend the request was understood as chat. The graph
+            # fail-closes the gate from this clarification intent.
             logger.error(f"Comprehension agent error: {str(e)}", exc_info=True)
             return UserIntent(
-                type="conversation",
+                type="clarification",
                 description=f"Error in comprehension: {str(e)}",
-                confidence=0.5,
+                confidence=0.0,
                 requires_tools=False,
                 tools_needed=[],
                 ambiguities=[],

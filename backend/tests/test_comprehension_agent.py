@@ -200,8 +200,8 @@ class TestAnalyzeIntentRAG:
         assert "SENTINEL_FACT_XYZ" in system_message["content"]
         assert "SENTINEL_DOC" in system_message["content"]
 
-    def test_no_rag_context_uses_base_system_prompt_only(self):
-        """When KB returns None, prompt equals base system prompt — no extra content."""
+    def test_no_rag_context_still_includes_tool_inventory(self):
+        """When KB returns None, comprehension still sees tool inventory."""
         mock_client = MagicMock()
         mock_client.chat.completions.create.return_value = _make_llm_response(
             _VALID_INTENT_JSON
@@ -217,7 +217,9 @@ class TestAnalyzeIntentRAG:
         messages = call_kwargs["messages"]
         system_message = next(m for m in messages if m["role"] == "system")
 
-        assert system_message["content"] == self.agent.system_prompt
+        assert system_message["content"].startswith(self.agent.system_prompt)
+        assert "Tool inventory:" in system_message["content"]
+        assert "Relevant knowledge base context:" not in system_message["content"]
 
     def test_rag_context_appended_after_base_prompt(self):
         """
@@ -316,6 +318,23 @@ class TestAnalyzeIntentRAG:
         assert intent.type == "question"
         assert intent.confidence == pytest.approx(0.95)
         assert intent.requires_tools is False
+
+    def test_llm_failure_returns_clarification_instead_of_chat(self):
+        """A dead classifier must not look like a successful conversation intent."""
+        mock_client = MagicMock()
+        mock_client.chat.completions.create.side_effect = RuntimeError(
+            "credits exhausted"
+        )
+
+        with patch.object(self.agent, "check_knowledge_base", return_value=None), patch(
+            "app.core.agents.comprehension_agent.get_openai_client_sync",
+            return_value=mock_client,
+        ):
+            intent = self.agent.analyze_intent("hello")
+
+        assert intent.type == "clarification"
+        assert intent.confidence == 0.0
+        assert intent.description.startswith("Error in comprehension:")
 
 
 # ---------------------------------------------------------------------------

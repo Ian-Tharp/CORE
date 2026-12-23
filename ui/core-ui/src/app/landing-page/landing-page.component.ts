@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, OnDestroy, HostListener, ViewChild, effect, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -13,7 +13,7 @@ import { ChatWindowComponent } from '../shared/chat-window/chat-window.component
 import { HttpClientModule } from '@angular/common/http';
 import { InstanceService } from '../services/instance.service';
 import { Subject, takeUntil, combineLatest } from 'rxjs';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { 
   AgentInstanceUI, 
   SystemHealth, 
@@ -27,17 +27,22 @@ import { CountUpDirective } from '../shared/directives/count-up.directive';
 import { DashboardStore } from './command-deck/dashboard.store';
 import { ReactorCoreComponent, ReactorStatus } from './command-deck/reactor-core/reactor-core.component';
 import { VitalsRingComponent } from './command-deck/vitals-ring/vitals-ring.component';
+import { CognitionStore } from './command-deck/cognition.store';
 import {
-  AgentActivityEvent,
-  CognitionStore,
-  TaskProgressEvent
-} from './command-deck/cognition.store';
+  buildPipelineStages,
+  stageForAgent,
+  stageForTask
+} from './command-deck/pipeline-stages';
 import {
   CognitionGraphComponent,
   CognitionStage,
-  StageId,
-  StageState
+  StageId
 } from './command-deck/cognition-graph/cognition-graph.component';
+import { CouncilChamberComponent } from './command-deck/council-chamber/council-chamber.component';
+import {
+  CommandPaletteAction,
+  CommandPaletteComponent
+} from './command-deck/command-palette/command-palette.component';
 
 @Component({
   selector: 'app-landing-page',
@@ -60,6 +65,8 @@ import {
     ReactorCoreComponent,
     VitalsRingComponent,
     CognitionGraphComponent,
+    CouncilChamberComponent,
+    CommandPaletteComponent,
     CountUpDirective
   ],
   templateUrl: './landing-page.component.html',
@@ -70,7 +77,33 @@ export class LandingPageComponent implements OnInit, OnDestroy {
   private readonly _discordBridgeService = inject(DiscordBridgeService);
   public readonly dashboardStore = inject(DashboardStore);
   public readonly cognitionStore = inject(CognitionStore);
+  private readonly _router = inject(Router);
   private readonly destroy$ = new Subject<void>();
+
+  @ViewChild(ChatWindowComponent) private _chatWindow?: ChatWindowComponent;
+
+  public readonly paletteOpen = signal(false);
+  public readonly paletteActions = computed<CommandPaletteAction[]>(() => [
+    { id: 'conversations', label: 'Open conversations', hint: 'Cognitive loop door' },
+    { id: 'steer', label: 'Steer the current run', hint: 'Focus steer input' },
+    { id: 'pause', label: 'Pause the current run', hint: 'Loop key' },
+    { id: 'resume', label: 'Resume the current run', hint: 'Loop key' },
+    { id: 'approve', label: 'Approve this action', hint: 'HITL grant' },
+    { id: 'abort', label: 'Abort the current run', hint: 'Loop key' },
+    { id: 'deploy', label: 'Deploy agent', hint: 'Roster' }
+  ]);
+
+  public get heldStepCount(): number {
+    return this._chatWindow?.heldStepIds.length ?? 0;
+  }
+
+  public get loopSentence(): string {
+    return this._chatWindow?.loopSentence ?? '';
+  }
+
+  public get runPaused(): boolean {
+    return this._chatWindow?.runPaused ?? false;
+  }
 
   /** Whether the conversational dock (chat) is expanded. */
   public readonly chatExpanded = signal<boolean>(true);
@@ -103,13 +136,58 @@ export class LandingPageComponent implements OnInit, OnDestroy {
 
   /** Pipeline stages for <app-cognition-graph>, projected from live cognition frames. */
   public readonly pipelineStages = computed<CognitionStage[]>(() => {
-    return this._buildPipelineStages(this.cognitionStore.agents(), this.cognitionStore.tasks());
+    return buildPipelineStages(this.cognitionStore.agents(), this.cognitionStore.tasks());
   });
+
+  /** Inspector payload for the selected C-O-R-E stage. */
+  public readonly selectedStageDetail = computed(() => {
+    const stageId = this.selectedStage();
+    if (!stageId) {
+      return null;
+    }
+    const stage = this.pipelineStages().find((item) => item.id === stageId);
+    if (!stage) {
+      return null;
+    }
+    const agents = this.cognitionStore.agents().filter((agent) => stageForAgent(agent) === stageId);
+    const tasks = this.cognitionStore.tasks().filter((task) => stageForTask(task) === stageId);
+    const latestAgent = agents.at(-1);
+    const latestTask = tasks.at(-1);
+    return {
+      id: stage.id,
+      label: stage.label,
+      state: stage.state,
+      agents: stage.agents ?? [],
+      latestMessage: latestAgent?.message || latestTask?.message || 'No live output yet',
+      latestAction: latestAgent?.action || latestTask?.current_step || 'idle',
+      progressPct: latestTask?.progress_pct ?? null
+    };
+  });
+
+  private readonly _seenLifecycleEvents = new Set<string>();
 
   constructor(
     private readonly instanceService: InstanceService,
     private readonly snackBar: MatSnackBar
-  ) {}
+  ) {
+    effect(() => {
+      const fresh = this.cognitionStore.agents().filter((agent) => {
+        const lifecycle =
+          agent.action === 'deployed' ||
+          agent.action === 'stopped' ||
+          agent.action === 'restarted' ||
+          agent.action === 'ready';
+        return lifecycle && !this._seenLifecycleEvents.has(agent.event_id);
+      });
+      if (!fresh.length) {
+        return;
+      }
+      for (const agent of fresh) {
+        this._seenLifecycleEvents.add(agent.event_id);
+      }
+      this.instanceService.getInstances().subscribe();
+    });
+  }
 
   ngOnInit(): void {
     this.initializeDashboard();
@@ -181,9 +259,67 @@ export class LandingPageComponent implements OnInit, OnDestroy {
     return this.cognitionStore.cognitionLoad();
   }
 
-  /** Open the (future) stage detail panel for the selected cognition stage. */
+  /** Open the stage detail panel for the selected cognition stage. */
   public onStageSelected(stage: CognitionStage): void {
     this.selectedStage.set(stage.id);
+  }
+
+  /** Close the stage detail panel. */
+  public closeStageDetail(): void {
+    this.selectedStage.set(null);
+  }
+
+  @HostListener('window:keydown', ['$event'])
+  public onWindowKeydown(event: KeyboardEvent): void {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      this.paletteOpen.update((open) => !open);
+      return;
+    }
+    if (event.key === 'Escape' && this.paletteOpen()) {
+      this.paletteOpen.set(false);
+    }
+  }
+
+  public closePalette(): void {
+    this.paletteOpen.set(false);
+  }
+
+  public runPaletteAction(id: string): void {
+    this.paletteOpen.set(false);
+    switch (id) {
+      case 'conversations':
+        void this._router.navigate(['/conversations']);
+        break;
+      case 'steer':
+        this.chatExpanded.set(true);
+        break;
+      case 'pause':
+        this._chatWindow?.pauseActiveRun();
+        break;
+      case 'resume':
+        this._chatWindow?.resumeActiveRun();
+        break;
+      case 'approve':
+        this._chatWindow?.approveHeldSteps();
+        break;
+      case 'abort':
+        this._chatWindow?.abortActiveRun();
+        break;
+      case 'deploy':
+        this.scrollToDeployPanel();
+        break;
+      default:
+        break;
+    }
+  }
+
+  public resumeActiveRun(): void {
+    this._chatWindow?.resumeActiveRun();
+  }
+
+  public approveHeldSteps(): void {
+    this._chatWindow?.approveHeldSteps();
   }
 
   /** Toggle the conversational dock open/closed. */
@@ -195,117 +331,6 @@ export class LandingPageComponent implements OnInit, OnDestroy {
     const tick = () => this.deckClock.set(new Date().toLocaleTimeString());
     tick();
     this._clockTimer = setInterval(tick, 1000);
-  }
-
-  private _buildPipelineStages(
-    agents: readonly AgentActivityEvent[],
-    tasks: readonly TaskProgressEvent[]
-  ): CognitionStage[] {
-    const states: Record<StageId, StageState> = {
-      comprehension: 'idle',
-      orchestration: 'idle',
-      reasoning: 'idle',
-      evaluation: 'idle'
-    };
-    const attachedAgents: Record<StageId, { id: string; label: string }[]> = {
-      comprehension: [],
-      orchestration: [],
-      reasoning: [],
-      evaluation: []
-    };
-
-    for (const task of tasks) {
-      this._applyTaskToPipeline(states, task);
-    }
-
-    for (const agent of agents) {
-      const stage = this._stageForAgent(agent);
-      if (stage) {
-        attachedAgents[stage].push({
-          id: agent.agent_id,
-          label: agent.agent_id.replace(/^agent_/, '')
-        });
-        states[stage] = this._mergeStageState(states[stage], this._stateForAgent(agent));
-      }
-    }
-
-    return [
-      { id: 'comprehension', label: 'Comprehension', state: states.comprehension, agents: attachedAgents.comprehension },
-      { id: 'orchestration', label: 'Orchestration', state: states.orchestration, agents: attachedAgents.orchestration },
-      { id: 'reasoning', label: 'Reasoning', state: states.reasoning, agents: attachedAgents.reasoning },
-      { id: 'evaluation', label: 'Evaluation', state: states.evaluation, agents: attachedAgents.evaluation }
-    ];
-  }
-
-  private _applyTaskToPipeline(states: Record<StageId, StageState>, task: TaskProgressEvent): void {
-    switch (task.stage) {
-      case 'queued':
-        states.comprehension = this._mergeStageState(states.comprehension, 'thinking');
-        break;
-      case 'starting':
-        states.comprehension = this._mergeStageState(states.comprehension, 'complete');
-        states.orchestration = this._mergeStageState(states.orchestration, 'thinking');
-        break;
-      case 'processing':
-        states.comprehension = this._mergeStageState(states.comprehension, 'complete');
-        states.orchestration = this._mergeStageState(states.orchestration, 'complete');
-        states.reasoning = this._mergeStageState(states.reasoning, 'executing');
-        break;
-      case 'finalizing':
-        states.comprehension = this._mergeStageState(states.comprehension, 'complete');
-        states.orchestration = this._mergeStageState(states.orchestration, 'complete');
-        states.reasoning = this._mergeStageState(states.reasoning, 'complete');
-        states.evaluation = this._mergeStageState(states.evaluation, 'executing');
-        break;
-      case 'complete':
-        states.comprehension = this._mergeStageState(states.comprehension, 'complete');
-        states.orchestration = this._mergeStageState(states.orchestration, 'complete');
-        states.reasoning = this._mergeStageState(states.reasoning, 'complete');
-        states.evaluation = this._mergeStageState(states.evaluation, 'complete');
-        break;
-      case 'failed':
-      case 'cancelled':
-        states.evaluation = this._mergeStageState(states.evaluation, 'error');
-        break;
-      default:
-        break;
-    }
-  }
-
-  private _stageForAgent(agent: AgentActivityEvent): StageId | null {
-    const raw = `${agent.agent_id} ${agent.action} ${agent.message ?? ''}`.toLowerCase();
-    if (raw.includes('comprehension')) {return 'comprehension';}
-    if (raw.includes('orchestration')) {return 'orchestration';}
-    if (raw.includes('reasoning')) {return 'reasoning';}
-    if (raw.includes('evaluation')) {return 'evaluation';}
-    return null;
-  }
-
-  private _stateForAgent(agent: AgentActivityEvent): StageState {
-    switch (agent.status) {
-      case 'thinking':
-        return 'thinking';
-      case 'active':
-      case 'executing':
-        return 'executing';
-      case 'complete':
-        return 'complete';
-      case 'error':
-        return 'error';
-      default:
-        return 'idle';
-    }
-  }
-
-  private _mergeStageState(current: StageState, next: StageState): StageState {
-    const rank: Record<StageState, number> = {
-      idle: 0,
-      complete: 1,
-      thinking: 2,
-      executing: 3,
-      error: 4
-    };
-    return rank[next] > rank[current] ? next : current;
   }
 
   /**
@@ -346,13 +371,18 @@ export class LandingPageComponent implements OnInit, OnDestroy {
     // Live system resources are streamed via DashboardStore (SSE).
     // Instances/health still poll until their SSE endpoints exist.
 
-    // Start instance polling (every 10 seconds)
-    this.instanceService.startInstancePolling()
+    // Roster follows the instance subject so spawn/stop refresh immediately.
+    this.instanceService.instances$
       .pipe(takeUntil(this.destroy$))
       .subscribe(instances => {
         this.activeAgents = instances;
         this.dashboardState.lastUpdate = new Date().toLocaleTimeString();
       });
+
+    // Keep a slower poll as a backfill if a lifecycle event is missed.
+    this.instanceService.startInstancePolling()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe();
 
     // Start system health polling (every 30 seconds)
     this.instanceService.startSystemHealthPolling()

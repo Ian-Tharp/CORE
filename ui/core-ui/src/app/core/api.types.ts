@@ -140,6 +140,8 @@ export interface COREState {
   updated_at: string;
   completed_at?: string;
   config: Record<string, any>;
+  held_step_ids?: string[];
+  loop?: string;
 }
 
 export interface RunRequest {

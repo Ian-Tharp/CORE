@@ -66,7 +66,10 @@ async def get_conversations(
         }
     except Exception:
         logger.exception("Failed to list conversations")
-        return {"conversations": [], "total": 0, "page": page, "page_size": page_size}
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Conversations unavailable",
+        )
 
 
 @router.post("/", status_code=status.HTTP_201_CREATED)
@@ -104,5 +107,17 @@ class PatchConversation(BaseModel):
 @router.patch("/{conv_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def patch_conversation(conv_id: str, payload: PatchConversation):
     """Update mutable fields of a conversation (currently only title)."""
-    await update_title(conv_id, payload.title)
+    try:
+        updated = await update_title(conv_id, payload.title)
+    except Exception:
+        logger.exception("Failed to rename conversation")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Conversation rename unavailable",
+        )
+    if not updated:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conversation not found",
+        )
     return None

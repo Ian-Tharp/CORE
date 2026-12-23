@@ -13,6 +13,16 @@ from uuid import UUID, uuid4
 # --- Core State Schema ---
 
 
+class PassPacket(BaseModel):
+    """Bounded inheritance packet for a nested or Catalyst child turn."""
+
+    hits: List[str] = Field(default_factory=list)
+    gaps: List[str] = Field(default_factory=list)
+    selected_paths: List[str] = Field(default_factory=list)
+    last_eval_next_action: Optional[str] = None
+    context_retrieved: Optional[str] = None
+
+
 class UserIntent(BaseModel):
     """Result of comprehension analysis."""
 
@@ -198,6 +208,13 @@ class COREState(BaseModel):
     gate_outcome: Optional[str] = None
     gate_message: Optional[str] = None
 
+    # Slice 3: optional Catalyst / Council modes. Default remains the single loop.
+    suggested_mode: Optional[str] = None
+    run_mode: Optional[str] = None
+    catalyst_wave: Optional[Dict[str, Any]] = None
+    graph_spec: Optional[Dict[str, Any]] = None
+    join_result: Optional[Dict[str, Any]] = None
+
     # Orchestration outputs
     plan: Optional[ExecutionPlan] = None
 
@@ -237,6 +254,9 @@ class COREState(BaseModel):
 
     # Evaluation outputs
     eval_result: Optional[EvaluationResult] = None
+
+    # Slice 2.4: bounded packet a nested or Catalyst child can inherit.
+    pass_packet: Optional[PassPacket] = None
     plan_revisions: int = Field(
         default=0, description="Number of plan revisions attempted this run"
     )
@@ -266,6 +286,7 @@ class COREState(BaseModel):
             "max_iterations": 10,
             "enable_tools": True,
             "enable_hitl": False,
+            "per_step_eval": True,
         }
     )
 

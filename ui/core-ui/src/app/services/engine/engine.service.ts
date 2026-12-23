@@ -93,6 +93,8 @@ export interface COREState {
   updated_at: string;
   completed_at?: string;
   config: Record<string, any>;
+  held_step_ids?: string[];
+  loop?: string;
 }
 
 export interface RunRequest {
@@ -142,7 +144,9 @@ export type COREStreamEvent =
   | { event: 'plan_created'; goal: string; reasoning: string; steps_count: number; steps: Array<{ name: string; description: string; tool?: string; requires_hitl: boolean }>; timestamp: string }
   | { event: 'step_executed'; step_id: string; status: string; outputs: Record<string, any>; artifacts: string[]; logs: string[]; error?: string; duration_seconds: number; timestamp: string }
   | { event: 'evaluation_complete'; overall_status: string; confidence: number; quality_score: number; timestamp: string }
-  | { event: 'complete'; status: string; response: string; timestamp: string }
+  | { event: 'complete'; status: string; response: string; timestamp: string; loop?: string }
+  | { event: 'gate'; gate_outcome: string; gate_message?: string; timestamp: string }
+  | { event: 'paused' | 'aborted'; run_id: string; loop?: string; timestamp: string }
   | { event: 'error'; error: string; timestamp: string };
 
 @Injectable({ providedIn: 'root' })
@@ -296,6 +300,96 @@ export class EngineService {
    * Stream real-time execution updates for a CORE run via Server-Sent Events.
    * This provides visibility into each node as it executes.
    */
+  streamCoreRun(
+    input: string,
+    conversationId?: string,
+    config?: Record<string, unknown>
+  ): Observable<Record<string, unknown>> {
+    return new Observable<Record<string, unknown>>((observer) => {
+      fetch(`${this.engineApi}/run/stream`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-API-Key': this.cfg.apiKey
+        },
+        body: JSON.stringify({
+          input,
+          conversation_id: conversationId,
+          config: config ?? {}
+        })
+      })
+        .then((response) => {
+          if (!response.ok || !response.body) {
+            observer.error(`HTTP ${response.status}: ${response.statusText}`);
+            return;
+          }
+          const reader = response.body.getReader();
+          const decoder = new TextDecoder();
+          const readChunk = () => {
+            reader.read().then(({ value, done }) => {
+              if (done) {
+                observer.complete();
+                return;
+              }
+              const text = decoder.decode(value, { stream: true });
+              for (const part of text.split('\n\n')) {
+                const trimmed = part.trim();
+                if (!trimmed.startsWith('data:')) { continue; }
+                const jsonStr = trimmed.replace(/^data:\s*/, '');
+                if (!jsonStr || jsonStr === '[DONE]') { continue; }
+                try {
+                  observer.next(JSON.parse(jsonStr) as Record<string, unknown>);
+                } catch (e) {
+                  console.warn('Failed to parse engine SSE event:', jsonStr, e);
+                }
+              }
+              readChunk();
+            });
+          };
+          readChunk();
+        })
+        .catch((err) => observer.error(err));
+    });
+  }
+
+  pauseRun(runId: string): Observable<{ run_id: string; paused: boolean; loop: string }> {
+    return this.http.post<{ run_id: string; paused: boolean; loop: string }>(
+      `${this.engineApi}/runs/${runId}/pause`,
+      {}
+    );
+  }
+
+  abortRun(runId: string): Observable<{ run_id: string; aborted: boolean; loop: string }> {
+    return this.http.post<{ run_id: string; aborted: boolean; loop: string }>(
+      `${this.engineApi}/runs/${runId}/abort`,
+      {}
+    );
+  }
+
+  grantHitl(
+    runId: string,
+    stepIds: string[]
+  ): Observable<{ run_id: string; hitl_grants: string[]; held_step_ids?: string[] }> {
+    return this.http.post<{ run_id: string; hitl_grants: string[]; held_step_ids?: string[] }>(
+      `${this.engineApi}/runs/${runId}/hitl/grant`,
+      { step_ids: stepIds }
+    );
+  }
+
+  steerRun(runId: string, text: string): Observable<{ run_id: string; steer_notes: string[] }> {
+    return this.http.post<{ run_id: string; steer_notes: string[] }>(
+      `${this.engineApi}/runs/${runId}/steer`,
+      { text }
+    );
+  }
+
+  resumeRun(runId: string): Observable<{ run_id: string; response?: string; loop: string; held_step_ids?: string[] }> {
+    return this.http.post<{ run_id: string; response?: string; loop: string; held_step_ids?: string[] }>(
+      `${this.engineApi}/runs/${runId}/resume`,
+      {}
+    );
+  }
+
   streamCoreExecution(runId: string, userInput: string): Observable<COREStreamEvent> {
     const url = `${this.engineApi}/runs/${runId}/stream?user_input=${encodeURIComponent(userInput)}`;
     return this.streamEvents<COREStreamEvent>(url, { method: 'GET' });

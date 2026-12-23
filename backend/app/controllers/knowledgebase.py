@@ -34,7 +34,14 @@ async def list_files(
     global_: Optional[bool] = None,
     api_key: str = Depends(require_api_key),
 ) -> List[Dict[str, Any]]:
-    docs = await repo.list_documents(q=q, is_global=global_)
+    try:
+        docs = await repo.list_documents(q=q, is_global=global_)
+    except Exception as exc:
+        logger.warning("Knowledge files unavailable: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Knowledge files unavailable",
+        )
     return [
         {
             "id": d["id"],
@@ -82,6 +89,61 @@ async def get_file(
         "description": doc.get("description") or "",
         "source": doc.get("source") or "user_upload",
         "status": doc.get("status") or "ready",
+    }
+
+
+def _chunk_payload(row: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "id": str(row["id"]),
+        "fileId": str(row["document_id"]),
+        "chunkIndex": row.get("chunk_index") or 0,
+        "chunkText": row.get("text") or "",
+        "embedding": [],
+        "embeddingModel": row.get("embedding_model") or "",
+        "dimensions": row.get("embedding_dimensions") or 0,
+        "createdAt": None,
+    }
+
+
+@router.get("/files/{file_id}/embeddings")
+async def list_file_embeddings(
+    file_id: str, api_key: str = Depends(require_api_key)
+) -> List[Dict[str, Any]]:
+    doc = await repo.get_document(file_id)
+    if not doc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="File not found"
+        )
+    rows = await repo.list_chunks_for_document(file_id)
+    return [_chunk_payload(row) for row in rows]
+
+
+@router.get("/files/{file_id}/embeddings/stats")
+async def get_file_embedding_stats(
+    file_id: str, api_key: str = Depends(require_api_key)
+) -> Dict[str, Any]:
+    doc = await repo.get_document(file_id)
+    if not doc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="File not found"
+        )
+    rows = await repo.list_chunks_for_document(file_id)
+    total_chunks = len(rows)
+    total_chars = sum(len(row.get("text") or "") for row in rows)
+    first = rows[0] if rows else {}
+    return {
+        "fileId": file_id,
+        "totalChunks": total_chunks,
+        "totalTokens": total_chars // 4,
+        "avgChunkSize": (total_chars / total_chunks) if total_chunks else 0,
+        "embeddingModel": first.get("embedding_model")
+        or doc.get("embedding_model")
+        or "",
+        "dimensions": first.get("embedding_dimensions")
+        or doc.get("embedding_dimensions")
+        or 0,
+        "processingTime": 0,
+        "lastProcessed": doc.get("last_modified"),
     }
 
 
@@ -172,15 +234,31 @@ async def upload_file(
 
     # Optionally process immediately
     if payload.processImmediately:
-        doc_id = await svc.process_uploaded_file(
-            storage_path=storage_path,
-            original_name=file.filename or stored_name,
-            mime_type=mime_type,
-            description=payload.description,
-            is_global=bool(payload.isGlobal),
-            file_hash=file_hash,
-            local_model=payload.localModel,
-        )
+        try:
+            doc_id = await svc.process_uploaded_file(
+                storage_path=storage_path,
+                original_name=file.filename or stored_name,
+                mime_type=mime_type,
+                description=payload.description,
+                is_global=bool(payload.isGlobal),
+                file_hash=file_hash,
+                local_model=payload.localModel,
+            )
+        except Exception as exc:
+            logger.warning("Document upload process unavailable: %s", exc)
+            try:
+                os.remove(storage_path)
+            except Exception:
+                pass
+            detail = (
+                "Document text unavailable"
+                if "Document text unavailable" in str(exc)
+                else "Embeddings unavailable"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=detail,
+            )
         doc = await repo.get_document(doc_id)
         # Log upload activity
         try:
@@ -237,15 +315,27 @@ async def process_file(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="File not found"
         )
-    # Re-process: delete old chunks, re-extract text, re-embed with local Ollama
-    await svc.reprocess_document(
-        document_id=file_id,
-        storage_path=doc["storage_path"],
-        original_name=doc["original_name"],
-        mime_type=doc["mime_type"],
-        description=doc.get("description"),
-        local_model="nomic-embed-text",
-    )
+    # Re-process: re-extract text and re-embed. Existing chunks stay until embed succeeds.
+    try:
+        await svc.reprocess_document(
+            document_id=file_id,
+            storage_path=doc["storage_path"],
+            original_name=doc["original_name"],
+            mime_type=doc["mime_type"],
+            description=doc.get("description"),
+            local_model="nomic-embed-text",
+        )
+    except Exception as exc:
+        logger.warning("Document process unavailable: %s", exc)
+        detail = (
+            "Document text unavailable"
+            if "Document text unavailable" in str(exc)
+            else "Embeddings unavailable"
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=detail,
+        )
     try:
         await repo.insert_activity(
             action="process",
@@ -362,12 +452,16 @@ class SemanticSearchRequest(BaseModel):
 async def semantic_search(
     payload: SemanticSearchRequest, api_key: str = Depends(require_api_key)
 ) -> List[Dict[str, Any]]:
-    ctx = await svc.retrieve_context(
-        query=payload.query,
-        mode="all",
-        max_docs=payload.limit,
-        local_model=(payload.localModel or "nomic-embed-text"),
-    )
+    try:
+        ctx = await svc.retrieve_context(
+            query=payload.query,
+            mode="all",
+            max_docs=payload.limit,
+            local_model=(payload.localModel or "nomic-embed-text"),
+        )
+    except Exception as exc:
+        logger.warning("Semantic search unavailable: %s", exc)
+        return []
     # Aggregate best (lowest) chunk distance per document
     best_dist: Dict[str, float] = {}
     for chunk in ctx.get("chunks", []):
@@ -574,8 +668,12 @@ async def recent_activity(
             }
             for r in rows
         ]
-    except Exception:
-        return []
+    except Exception as exc:
+        logger.warning("Knowledge activity unavailable: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Knowledge activity unavailable",
+        )
 
 
 @router.post("/files/{file_id}/reextract-title")
@@ -609,9 +707,25 @@ async def reextract_title(
             return {"fileId": file_id, "title": title, "updated": True}
         return {"fileId": file_id, "updated": False}
     except Exception as e:  # noqa: BLE001
+        if "Document text unavailable" in str(e):
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Document text unavailable",
+            )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e)
         )
+
+
+@router.get("/tool-inventory")
+async def get_tool_inventory(
+    q: Optional[str] = None,
+    api_key: str = Depends(require_api_key),
+) -> List[Dict[str, Any]]:
+    """Return tool descriptions and callable CORE routes for comprehension."""
+    from app.services.tool_inventory import list_tool_inventory
+
+    return list_tool_inventory(q or "")
 
 
 @router.get("/stats")
@@ -621,26 +735,28 @@ async def get_stats(api_key: str = Depends(require_api_key)) -> Dict[str, Any]:
         docs = await repo.list_documents()
         total_files = len(docs)
         total_size = sum(d.get("size", 0) for d in docs)
+        total_embeddings = sum(int(d.get("chunk_count") or 0) for d in docs)
+        processing_queue = sum(
+            1
+            for d in docs
+            if str(d.get("status") or "").lower() in {"processing", "uploading"}
+        )
 
         return {
             "totalFiles": total_files,
             "totalSize": total_size,
             "filesByType": {},
             "filesBySource": {},
-            "totalEmbeddings": 0,
-            "processingQueue": 0,
+            "totalEmbeddings": total_embeddings,
+            "processingQueue": processing_queue,
             "recentActivity": [],
         }
-    except Exception:
-        return {
-            "totalFiles": 0,
-            "totalSize": 0,
-            "filesByType": {},
-            "filesBySource": {},
-            "totalEmbeddings": 0,
-            "processingQueue": 0,
-            "recentActivity": [],
-        }
+    except Exception as exc:
+        logger.warning("Knowledge stats unavailable: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Knowledge stats unavailable",
+        )
 
 
 @router.get("/tags")

@@ -68,6 +68,40 @@
           <span class="run-id">Run ID: {{ coreRunId }}</span>
         }
       </div>
+      @if (coreRunId) {
+        <div class="loop-keys">
+          <input
+            class="steer-input"
+            type="text"
+            [(ngModel)]="steerText"
+            name="playgroundSteer"
+            placeholder="Steer…"
+            aria-label="Steer the playground run"
+          />
+          <button mat-button type="button" (click)="steerActiveRun()" aria-label="Steer the playground run">Steer</button>
+          <button mat-button type="button" (click)="pauseActiveRun()" aria-label="Pause the playground run">Pause</button>
+          @if (runPaused) {
+            <button mat-button type="button" (click)="resumeActiveRun()" aria-label="Resume the playground run">Resume</button>
+          }
+          <button mat-button type="button" (click)="abortActiveRun()" aria-label="Abort the playground run">Abort</button>
+        </div>
+      }
+      @if (loopSentence) {
+        <p class="loop-sentence">{{ loopSentence }}</p>
+      }
+      @if (heldStepIds.length > 0) {
+        <div class="hitl-gate" role="status">
+          <span>Waiting: approve {{ heldStepIds.join(', ') }}</span>
+          <button
+            mat-raised-button
+            color="primary"
+            type="button"
+            (click)="approveHeldSteps()"
+            aria-label="Approve held playground steps">
+            Approve this action
+          </button>
+        </div>
+      }
 
       <!-- Always present, so screen readers announce changes to it -->
       <p #approvalStatusEl class="approval-status" role="status" tabindex="-1">{{ approvalStatus }}</p>
@@ -141,6 +175,13 @@
                   <li>
                     <strong>Step {{ result.step_id }}:</strong> {{ result.status }}
                     @if (result.error) { <span class="error"> • Error: {{ result.error }}</span> }
+                    @if (result.logs && result.logs.length > 0) {
+                      <ul>
+                        @for (log of result.logs; track log) {
+                          <li>{{ log }}</li>
+                        }
+                      </ul>
+                    }
                   </li>
                 }
               </ul>

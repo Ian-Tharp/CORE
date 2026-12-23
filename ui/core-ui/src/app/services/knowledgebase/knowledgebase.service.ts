@@ -12,7 +12,6 @@ import {
   KnowledgebaseStats,
   FileUploadRequest,
   FileStatus,
-  FileSource,
   ActivityLog
 } from '../../models/knowledgebase.models';
 import {
@@ -34,14 +33,18 @@ export class KnowledgebaseService {
 
   // State management
   private filesSubject = new BehaviorSubject<KnowledgeFile[]>([]);
+  private filesErrorSubject = new BehaviorSubject<string>('');
   private statsSubject = new BehaviorSubject<KnowledgebaseStats | null>(null);
+  private statsErrorSubject = new BehaviorSubject<string>('');
   private uploadProgressSubject = new Subject<{ fileId: string; progress: number }>();
   private uploadStageSubject = new Subject<{ fileId: string; stage: string }>();
   private activeFiltersSubject = new BehaviorSubject<KnowledgebaseFilter>({});
 
   // Public observables
   files$ = this.filesSubject.asObservable();
+  filesError$ = this.filesErrorSubject.asObservable();
   stats$ = this.statsSubject.asObservable();
+  statsError$ = this.statsErrorSubject.asObservable();
   uploadProgress$ = this.uploadProgressSubject.asObservable();
   uploadStage$ = this.uploadStageSubject.asObservable();
   activeFilters$ = this.activeFiltersSubject.asObservable();
@@ -61,11 +64,11 @@ export class KnowledgebaseService {
     // Only load if we have a valid HTTP client
     if (this.http) {
       this.loadFiles().subscribe({
-        error: () => {
-          this.filesSubject.next([]);
-        }
+        error: () => undefined
       });
-      this.loadStats().subscribe();
+      this.loadStats().subscribe({
+        error: () => undefined
+      });
       this.loadAvailableTags().subscribe({
         error: () => {
           this.availableTagsSubject.next([]);
@@ -84,8 +87,14 @@ export class KnowledgebaseService {
         uploadDate: new Date(file.uploadDate),
         lastModified: new Date(file.lastModified)
       }))),
-      tap(files => this.filesSubject.next(files)),
-      catchError(this.handleError)
+      tap(files => {
+        this.filesSubject.next(files);
+        this.filesErrorSubject.next('');
+      }),
+      catchError((error) => {
+        this.filesErrorSubject.next('Knowledge files unavailable.');
+        return throwError(() => error);
+      })
     );
   }
 
@@ -170,7 +179,11 @@ export class KnowledgebaseService {
 
   getEmbeddings(fileId: string): Observable<VectorEmbedding[]> {
     return this.http.get<VectorEmbedding[]>(`${this.apiUrl}/files/${fileId}/embeddings`).pipe(
-      catchError(this.handleError)
+      map(rows => (rows || []).map(row => ({
+        ...row,
+        createdAt: row.createdAt ? new Date(row.createdAt) : new Date()
+      }))),
+      catchError((err) => throwError(() => err))
     );
   }
 
@@ -186,7 +199,10 @@ export class KnowledgebaseService {
         // Ensure model/chunk counts are refreshed
         this.refreshFileUntilReady(fileId).subscribe();
       }),
-      catchError(this.handleError)
+      catchError((err) => {
+        this.updateFileStatus(fileId, FileStatus.ERROR);
+        return this.handleError(err);
+      })
     );
   }
 
@@ -264,21 +280,14 @@ export class KnowledgebaseService {
   // Stats and activity
   loadStats(): Observable<KnowledgebaseStats> {
     return this.http.get<KnowledgebaseStats>(`${this.apiUrl}/stats`).pipe(
-      tap(stats => this.statsSubject.next(stats)),
+      tap(stats => {
+        this.statsSubject.next(stats);
+        this.statsErrorSubject.next('');
+      }),
       catchError((error) => {
         console.error('Failed to load stats:', error);
-        // Return default stats when API is not available
-        const defaultStats: KnowledgebaseStats = {
-          totalFiles: 0,
-          totalSize: 0,
-          filesByType: {},
-          filesBySource: {} as Record<FileSource, number>,
-          totalEmbeddings: 0,
-          processingQueue: 0,
-          recentActivity: []
-        };
-        this.statsSubject.next(defaultStats);
-        return of(defaultStats);
+        this.statsErrorSubject.next('Knowledge stats unavailable.');
+        return throwError(() => error);
       })
     );
   }
@@ -291,7 +300,7 @@ export class KnowledgebaseService {
         ...activity,
         timestamp: new Date(activity.timestamp)
       }))),
-      catchError(this.handleError)
+      catchError((err) => throwError(() => err))
     );
   }
 

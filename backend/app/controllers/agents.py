@@ -443,7 +443,9 @@ async def update_agent(
         await agent_repo.update_agent(agent_id, updates)
 
         # Clear agent from factory cache (force recreation with new config)
-        get_agent_factory().clear_cache(agent_id)
+        factory = get_agent_factory()
+        factory.clear_cache(agent_id)
+        await factory.flush_lifecycle_events()
 
         # Get updated agent
         updated_agent = await agent_repo.get_agent(agent_id)
@@ -478,7 +480,9 @@ async def delete_agent(agent_id: str, api_key: str = Depends(require_api_key)):
         await agent_repo.delete_agent(agent_id)
 
         # Clear from factory cache
-        get_agent_factory().clear_cache(agent_id)
+        factory = get_agent_factory()
+        factory.clear_cache(agent_id)
+        await factory.flush_lifecycle_events()
 
         logger.info(f"Deleted agent: {agent_id}")
 
@@ -558,7 +562,9 @@ async def deactivate_agent(
         await agent_repo.set_agent_active(agent_id, False)
 
         # Clear from factory cache
-        get_agent_factory().clear_cache(agent_id)
+        factory = get_agent_factory()
+        factory.clear_cache(agent_id)
+        await factory.flush_lifecycle_events()
 
         logger.info(f"Deactivated agent: {agent_id}")
 
@@ -649,6 +655,7 @@ async def clear_factory_cache(
     try:
         factory = get_agent_factory()
         factory.clear_cache(agent_id)
+        await factory.flush_lifecycle_events()
 
         if agent_id:
             logger.info(f"Cleared cache for agent: {agent_id}")

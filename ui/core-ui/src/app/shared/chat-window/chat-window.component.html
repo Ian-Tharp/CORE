@@ -65,7 +65,40 @@
         <mat-icon>cloud_download</mat-icon>
       </button>
     }
+    <button
+      mat-stroked-button
+      type="button"
+      class="loop-toggle"
+      (click)="useCognitiveLoop = !useCognitiveLoop"
+      [attr.aria-pressed]="useCognitiveLoop"
+    >
+      {{ useCognitiveLoop ? 'Cognitive loop' : 'Provider chat' }}
+    </button>
+    @if (useCognitiveLoop) {
+      <button
+        mat-stroked-button
+        type="button"
+        class="council-fold"
+        (click)="councilOpen = !councilOpen"
+        [attr.aria-expanded]="councilOpen"
+      >
+        {{ councilOpen ? 'Hide council' : 'Council' }}
+      </button>
+    }
   </div>
+
+  @if (useCognitiveLoop && councilOpen) {
+    <div class="council-panel">
+      <label>
+        <input type="checkbox" [(ngModel)]="councilOptIn" name="councilOptIn" />
+        Opt in to Council for irreversible tradeoffs
+      </label>
+    </div>
+  }
+
+  @if (loopSentence) {
+    <div class="loop-sentence" role="status">{{ loopSentence }}</div>
+  }
 
   <div class="messages" #scrollContainer>
     @for (msg of messages; track $index) {
@@ -135,7 +168,28 @@
       <mat-icon>send</mat-icon>
     </button>
     @if (isStreaming) {
-      <mat-icon class="spinning" style="margin-left:0.5rem">sync</mat-icon>
+      <mat-icon class="spinning">sync</mat-icon>
+    }
+    @if (useCognitiveLoop && (isStreaming || runPaused)) {
+      <input
+        class="steer-input"
+        type="text"
+        [(ngModel)]="steerText"
+        name="steerText"
+        placeholder="Steer…"
+        aria-label="Steer the current run"
+      />
+      <button mat-button type="button" (click)="steerActiveRun()" aria-label="Steer the current run">Steer</button>
+      <button mat-button type="button" (click)="pauseActiveRun()" aria-label="Pause the current run">Pause</button>
+      @if (runPaused) {
+        <button mat-button type="button" (click)="resumeActiveRun()" aria-label="Resume the current run">Resume</button>
+      }
+      <button mat-button type="button" (click)="abortActiveRun()" aria-label="Abort the current run">Abort</button>
+    }
+    @if (useCognitiveLoop && heldStepIds.length > 0) {
+      <button mat-raised-button color="primary" type="button" (click)="approveHeldSteps()" aria-label="Approve held steps">
+        Approve
+      </button>
     }
   </form>
 </div>

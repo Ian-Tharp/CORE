@@ -121,7 +121,8 @@ Set these in `backend/.env` too:
 |----------|-----|
 | `CORE_ALLOWED_HOSTS` | More host names or addresses the backend answers to, such as `core.lan,192.168.1.20`. Always allowed: `localhost`, `127.0.0.1`, `[::1]`, `core`, `core-backend`, `host.docker.internal`. Others get a 400. `*` turns the check off. |
 | `CORE_ALLOWED_ORIGINS` | Replaces the list of web origins that may call the backend. The default covers the UI on port 4200 and the desktop app (`app://core`). |
-| `CORE_AUTH_DISABLED` | `true` turns off the key check of the admin and audit routes and of WebSockets. Most other routes need the key regardless. Only for a machine nobody else can reach. |
+| `CORE_ATLAS_WORKSPACE_ROOTS` | Folders whose subfolders ATLAS may name as a job workspace for the file and git tools. Separate several with `;` on Windows, `:` elsewhere. Empty (the default) allows none. |
+| `CORE_AUTH_DISABLED` | `true` turns off the key check of the admin and audit routes, of WebSockets, of the `/engine` and `/pipeline` runs, and of routes that only read. Most routes that change something need the key regardless. Only for a machine nobody else can reach. |
 
 The agent's file and git tools work in `data/workspace` (in the `backend-data` volume). Set
 `CORE_WORKSPACE_DIR` to use another folder. Don't point it at CORE's own source or at a folder

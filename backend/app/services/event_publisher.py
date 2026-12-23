@@ -27,7 +27,8 @@ Usage:
 from __future__ import annotations
 
 import logging
-from typing import Optional, List
+from collections import deque
+from typing import Any, Deque, Dict, Optional, List
 
 from app.models.ws_events import (
     BaseEvent,
@@ -59,6 +60,15 @@ class EventPublisher:
 
     def __init__(self):
         self._manager = ws_manager
+        self._history: Deque[Dict[str, Any]] = deque(maxlen=100)
+
+    def snapshot(self) -> List[Dict[str, Any]]:
+        """Return recent cognition events for REST backfill."""
+        return list(self._history)
+
+    def reset_history(self) -> None:
+        """Clear the in-memory snapshot buffer. Used by tests."""
+        self._history.clear()
 
     # =========================================================================
     # Core Publishing Methods
@@ -76,6 +86,7 @@ class EventPublisher:
         """
         try:
             message = event.to_ws_message()
+            self._history.append(message)
             await self._manager.broadcast_to_all(message)
             logger.debug(f"Published {event.event_type} event: {event.event_id}")
             return True

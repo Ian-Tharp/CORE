@@ -19,6 +19,18 @@
   overflow: hidden;
 }
 
+.hitl-gate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0.5rem 0.75rem 0;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid rgba(255, 179, 71, 0.4);
+  background: rgba(255, 179, 71, 0.08);
+  font-size: 0.85rem;
+}
+
 // ── Boot overlay ─────────────────────────────────────────────────────────────
 .boot-overlay {
   position: absolute;
@@ -532,6 +544,48 @@
   }
 
   app-cognition-graph { width: 100%; max-width: 42rem; }
+}
+
+.stage-detail {
+  width: 100%;
+  max-width: 42rem;
+  margin-top: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--core-border, rgba(120, 180, 160, 0.28));
+  background: var(--core-card-bg);
+  backdrop-filter: var(--core-card-blur);
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  &__title {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+
+  &__stage,
+  &__meta,
+  &__output {
+    margin: 0.35rem 0 0;
+    font-size: 0.875rem;
+  }
+
+  &__output {
+    color: var(--core-text-secondary);
+  }
+
+  &__agents {
+    margin: 0.5rem 0 0;
+    padding-left: 1.1rem;
+    font-size: 0.8125rem;
+  }
 }
 
 .vitals-cluster {

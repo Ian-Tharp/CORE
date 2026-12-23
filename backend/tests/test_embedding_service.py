@@ -103,23 +103,19 @@ class TestGenerateEmbedding:
         assert result == sentinel_vec
 
     @pytest.mark.asyncio
-    async def test_ollama_error_returns_zero_vector(self):
-        """
-        SENTINEL — if Ollama raises, must return zero vector (not crash caller).
-        Remove exception handler → comprehension service crashes on embed failure → test fails.
-        """
+    async def test_ollama_error_raises_instead_of_zero_vector(self):
+        """A down embedder must fail closed instead of returning a zero vector."""
         client = MagicMock()
         client.embeddings = MagicMock()
         client.embeddings.create = AsyncMock(side_effect=ConnectionError("Ollama down"))
 
         svc = _make_service(client=client)
-        result = await svc.generate_embedding("test")
-        assert len(result) == svc.dimensions
-        assert all(v == 0.0 for v in result)
+        with pytest.raises(RuntimeError, match="Embedding generation failed"):
+            await svc.generate_embedding("test")
 
     @pytest.mark.asyncio
-    async def test_no_data_in_response_raises_or_returns_zero(self):
-        """If response.data is empty, must return zero vector (not crash)."""
+    async def test_no_data_in_response_raises(self):
+        """If response.data is empty, generation must fail closed."""
         response = MagicMock()
         response.data = []
         client = MagicMock()
@@ -127,10 +123,8 @@ class TestGenerateEmbedding:
         client.embeddings.create = AsyncMock(return_value=response)
 
         svc = _make_service(client=client)
-        # Should return zero vector on fallback, not raise unhandled
-        result = await svc.generate_embedding("test")
-        assert isinstance(result, list)
-        assert len(result) == svc.dimensions
+        with pytest.raises(RuntimeError, match="Embedding generation failed"):
+            await svc.generate_embedding("test")
 
 
 # ===========================================================================
@@ -197,20 +191,15 @@ class TestGenerateEmbeddingsBatch:
         assert result == sentinel_vecs
 
     @pytest.mark.asyncio
-    async def test_batch_error_fills_zeros_for_failed_batch(self):
-        """
-        SENTINEL — if a batch fails, failed texts get zero vectors (no partial crash).
-        Remove except handler → RuntimeError bubbles up → test fails.
-        """
+    async def test_batch_error_raises_instead_of_zero_vectors(self):
+        """A failed batch must not invent zero vectors for the missing texts."""
         client = MagicMock()
         client.embeddings = MagicMock()
         client.embeddings.create = AsyncMock(side_effect=RuntimeError("model error"))
 
         svc = _make_service(client=client)
-        result = await svc.generate_embeddings_batch(["a", "b"])
-        assert len(result) == 2
-        for vec in result:
-            assert all(v == 0.0 for v in vec)
+        with pytest.raises(RuntimeError, match="Embedding generation failed"):
+            await svc.generate_embeddings_batch(["a", "b"])
 
 
 # ===========================================================================
@@ -254,6 +243,27 @@ class TestGetModelInfo:
 # ===========================================================================
 
 
+class TestInitializeRetries:
+    @pytest.mark.asyncio
+    async def test_initialize_disables_sdk_retries(self):
+        """A refused local embedder should fail immediately during startup discovery."""
+        optioned = _make_client()
+        optioned.models = MagicMock()
+        optioned.models.list = AsyncMock(return_value=MagicMock(data=[]))
+        optioned.embeddings.create = AsyncMock(side_effect=ConnectionError("refused"))
+        base = MagicMock()
+        base.with_options.return_value = optioned
+
+        svc = EmbeddingService()
+        with patch(
+            "app.services.embedding_service.get_ollama_client", return_value=base
+        ):
+            await svc.initialize()
+
+        base.with_options.assert_called_once_with(max_retries=0)
+        assert svc.client is optioned
+
+
 class TestHealthCheck:
     @pytest.mark.asyncio
     async def test_returns_false_when_no_client(self):
@@ -283,9 +293,5 @@ class TestHealthCheck:
         client.embeddings.create = AsyncMock(side_effect=ConnectionError("no Ollama"))
 
         svc = _make_service(client=client)
-        # Zero vector is returned on error by generate_embedding, so health_check
-        # logic should detect all-zeros as unhealthy
         result = await svc.health_check()
-        # Either False or the implementation might return True with zero vector —
-        # what matters is it doesn't crash
-        assert isinstance(result, bool)
+        assert result is False

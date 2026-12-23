@@ -644,3 +644,63 @@ class TestGetCouncilServiceSingleton:
         """Return value must be a CouncilService instance."""
         svc = get_council_service()
         assert isinstance(svc, CouncilService)
+
+
+class TestCouncilFailClosed:
+    @pytest.mark.asyncio
+    async def test_run_voice_records_honest_fallback_when_model_fails(self):
+        import asyncio
+
+        from app.services.council.deliberation_service import HONEST_VOICE_FALLBACK
+
+        svc = _make_service()
+        svc.router.complete = AsyncMock(side_effect=RuntimeError("no credits"))
+        voice = get_voice("core_c")
+        session_id = UUID("00000000-0000-0000-0000-000000000001")
+
+        with patch(
+            "app.services.council.deliberation_service.repo.create_perspective",
+            AsyncMock(return_value=session_id),
+        ):
+            result = await svc._run_voice(
+                asyncio.Semaphore(1),
+                session_id,
+                1,
+                "core_c",
+                voice,
+                "topic",
+                None,
+                "",
+            )
+
+        assert result is not None
+        assert result["position"] == HONEST_VOICE_FALLBACK
+        assert result["confidence"] == 0.0
+
+    @pytest.mark.asyncio
+    async def test_run_synthesis_fail_closed_when_model_fails(self):
+        from app.models.council_models import CouncilSession
+        from app.services.council.deliberation_service import HONEST_SYNTHESIS_FALLBACK
+
+        svc = _make_service()
+        svc.router.complete = AsyncMock(side_effect=RuntimeError("no credits"))
+        session_id = UUID("00000000-0000-0000-0000-000000000001")
+        session = CouncilSession(session_id=session_id, topic="topic")
+
+        with (
+            patch(
+                "app.services.council.deliberation_service.repo.get_session",
+                AsyncMock(return_value=session),
+            ),
+            patch(
+                "app.services.council.deliberation_service.repo.update_session_status",
+                AsyncMock(),
+            ),
+            patch(
+                "app.services.council.deliberation_service.repo.get_perspectives_by_session",
+                AsyncMock(return_value=[]),
+            ),
+        ):
+            result = await svc.run_synthesis(session_id)
+
+        assert result["synthesis"] == HONEST_SYNTHESIS_FALLBACK

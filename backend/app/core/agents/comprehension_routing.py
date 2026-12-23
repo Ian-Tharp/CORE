@@ -20,17 +20,23 @@ from typing import Literal, Optional
 
 from app.models.core_state import UserIntent
 
-NextNode = Literal["orchestration", "conversation"]
+NextNode = Literal["orchestration", "conversation", "catalyst", "council"]
 
 
 def route_after_comprehension(
-    intent: Optional[UserIntent], gate_outcome: Optional[str]
+    intent: Optional[UserIntent],
+    gate_outcome: Optional[str],
+    run_mode: Optional[str] = None,
 ) -> NextNode:
     if intent is None:
         return "conversation"
     # The gate blocks only on an explicit clarify/refuse.
     if gate_outcome in ("clarify", "refuse"):
         return "conversation"
+    if run_mode == "catalyst" and intent.type in ("task", "question"):
+        return "catalyst"
+    if run_mode == "council" and intent.type in ("task", "question"):
+        return "council"
     # proceed, or gate didn't run → route by intent type.
     if intent.type in ("task", "question"):
         return "orchestration"

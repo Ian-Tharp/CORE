@@ -20,7 +20,8 @@ async def _embed_via_openai_compatible(
     """
     if not texts:
         return [], 0
-    client = get_ollama_client()
+    # Search fail-closes when the local embedder is down; retries only delay that.
+    client = get_ollama_client().with_options(max_retries=0)
     resp = await client.embeddings.create(model=model, input=texts)
     vectors = [list(item.embedding) for item in resp.data]
     dims = len(vectors[0]) if vectors else 0
@@ -75,6 +76,8 @@ async def embed_texts_via_ollama(
                         vec = candidate
                         break
                     continue
+                except (httpx.ConnectError, httpx.ConnectTimeout):
+                    raise
                 except Exception as exc:  # noqa: BLE001
                     last_exc = exc
                     continue
@@ -157,6 +160,9 @@ async def embed_texts_batch(
 
             return embeddings, dims
     except httpx.HTTPStatusError:
+        raise
+    except (httpx.ConnectError, httpx.ConnectTimeout):
+        # Sequential uses the same host; retrying it only delays the fail-closed path.
         raise
     except Exception as exc:
         import logging

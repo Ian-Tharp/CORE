@@ -7,8 +7,8 @@
         <p class="analytics__subtitle">Cognitive telemetry &amp; system insight</p>
       </div>
     </div>
-    <span class="analytics__preview-tag" title="Sample telemetry — live analytics feed not yet wired">
-      <span class="analytics__preview-dot"></span> Preview · sample telemetry
+    <span class="analytics__preview-tag" [title]="live() ? 'Live cognition analytics' : 'Analytics feed unavailable'">
+      <span class="analytics__preview-dot"></span> {{ live() ? 'Live · cognition telemetry' : 'Feed unavailable' }}
     </span>
   </header>
 

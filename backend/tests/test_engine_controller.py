@@ -385,6 +385,34 @@ class TestRunCoreStream:
         assert active_runs[run_id].config["model"] == "x"
         assert repo.save_run.await_count == 2
 
+    def test_clarify_gate_skips_planning_even_for_task_intent(
+        self, client, graph, repo
+    ):
+        def comprehension(state):
+            state.intent = UserIntent(
+                type="task", description="ambiguous task", confidence=0.4
+            )
+            state.gate_outcome = "clarify"
+            state.gate_message = "Which file?"
+            return state
+
+        def conversation(state):
+            state.response = state.gate_message
+            return state
+
+        graph.comprehension_node.side_effect = comprehension
+        graph.conversation_node.side_effect = conversation
+
+        resp = client.post("/engine/run/stream", json={"input": "do the thing"})
+        events = _sse_events(resp.text)
+        nodes = [e.get("node") for e in events if e["event"] == "thinking"]
+        assert nodes == ["comprehension", "conversation"]
+        gate = next(e for e in events if e["event"] == "gate")
+        assert gate["gate_outcome"] == "clarify"
+        graph.orchestration_node.assert_not_called()
+        graph.reasoning_node.assert_not_called()
+        graph.evaluation_node.assert_not_called()
+
     def test_conversation_intent_skips_planning_nodes(self, client, graph, repo):
         def comprehension(state):
             state.intent = UserIntent(
@@ -411,6 +439,32 @@ class TestRunCoreStream:
         assert events[-1]["event"] == "result"
         assert events[-1]["response"] == "hey"
         assert events[-1]["quality"] is None
+
+    def test_pause_after_orchestration_skips_reasoning_on_post_stream(
+        self, client, graph
+    ):
+        def comprehension(state):
+            state.intent = UserIntent(type="task", description="do it", confidence=0.8)
+            return state
+
+        def orchestration(state):
+            state.plan = ExecutionPlan(
+                goal="do it",
+                steps=[PlanStep(id="s1", name="Search", description="look")],
+            )
+            state.config["paused"] = True
+            return state
+
+        graph.comprehension_node.side_effect = comprehension
+        graph.orchestration_node.side_effect = orchestration
+        graph.reasoning_node.side_effect = lambda s: s
+        graph.conversation_node.side_effect = lambda s: s
+
+        resp = client.post("/engine/run/stream", json={"input": "do it"})
+        kinds = [event["event"] for event in _sse_events(resp.text)]
+        assert "paused" in kinds
+        assert "result" not in kinds
+        graph.reasoning_node.assert_not_called()
 
     def test_node_exception_yields_error_event(self, client, graph):
         graph.comprehension_node.side_effect = RuntimeError("classifier exploded")
@@ -482,7 +536,19 @@ class TestGetRun:
 
         assert resp.status_code == 200
         assert resp.json()["user_input"] == "cached"
+        assert resp.json()["loop"] == "Phase: START"
         repo.get_run.assert_not_awaited()
+
+    def test_paused_run_get_includes_paused_loop(self, client, active_runs):
+        state = COREState(user_input="hold", current_node="comprehension")
+        state.config["paused"] = True
+        active_runs[state.run_id] = state
+
+        resp = client.get(f"/engine/runs/{state.run_id}")
+
+        assert resp.status_code == 200
+        assert resp.json()["loop"] == "Paused"
+        assert resp.json()["held_step_ids"] == []
 
     def test_db_run_with_dict_state(self, client, repo):
         snapshot = COREState(user_input="from db", response="answer").model_dump(
@@ -585,6 +651,57 @@ class TestStreamRun:
         assert events[-1]["status"] == "success"
         assert events[-1]["response"] == "streamed reply"
         assert active_runs["run-xyz"].user_input == "tell me"
+        assert active_runs["run-xyz"].run_id == "run-xyz"
+
+    def test_paused_stream_does_not_emit_complete(self, client, graph, active_runs):
+        def comprehension(state):
+            state.add_execution_node("comprehension")
+            state.config["paused"] = True
+            return state
+
+        graph.comprehension_node.side_effect = comprehension
+        graph.conversation_node.side_effect = lambda s: s
+
+        resp = client.get(
+            "/engine/runs/paused-run/stream", params={"user_input": "hold"}
+        )
+
+        events = _sse_events(resp.text)
+        kinds = [event["event"] for event in events]
+        assert "paused" in kinds
+        assert "complete" not in kinds
+        assert active_runs["paused-run"].config["paused"] is True
+
+    def test_pause_after_orchestration_skips_reasoning(
+        self, client, graph, active_runs
+    ):
+        def comprehension(state):
+            state.intent = UserIntent(type="task", description="do it", confidence=0.8)
+            state.add_execution_node("comprehension")
+            return state
+
+        def orchestration(state):
+            state.plan = ExecutionPlan(
+                goal="do it",
+                steps=[PlanStep(id="s1", name="Search", description="look")],
+            )
+            state.add_execution_node("orchestration")
+            state.config["paused"] = True
+            return state
+
+        graph.comprehension_node.side_effect = comprehension
+        graph.orchestration_node.side_effect = orchestration
+        graph.reasoning_node.side_effect = lambda s: s
+        graph.conversation_node.side_effect = lambda s: s
+
+        resp = client.get(
+            "/engine/runs/pause-orch/stream", params={"user_input": "do it"}
+        )
+
+        kinds = [event["event"] for event in _sse_events(resp.text)]
+        assert "paused" in kinds
+        assert "complete" not in kinds
+        graph.reasoning_node.assert_not_called()
 
     def test_existing_run_is_reused(self, client, graph, active_runs):
         existing = COREState(user_input="already here")
@@ -680,6 +797,29 @@ class TestStreamGraphExecution:
         assert events[-1] == {**events[-1], "event": "node_complete"}
         assert events[-1]["node"] == "conversation"
 
+    async def test_clarify_gate_skips_task_nodes(self, graph):
+        def comprehension(state):
+            state.intent = UserIntent(type="task", description="q", confidence=0.4)
+            state.gate_outcome = "clarify"
+            state.gate_message = "Need a path"
+            return state
+
+        graph.comprehension_node.side_effect = comprehension
+        graph.conversation_node.side_effect = lambda s: s
+
+        events = await _collect(
+            engine._stream_graph_execution(None, COREState(user_input="q"))
+        )
+
+        kinds = [e["event"] for e in events]
+        assert "gate" in kinds
+        assert "node_start" in kinds
+        assert [e.get("node") for e in events if e["event"] == "node_start"] == [
+            "comprehension",
+            "conversation",
+        ]
+        graph.orchestration_node.assert_not_called()
+
     async def test_exception_reports_nodes_executed(self, graph):
         _wire_task_nodes(graph)
         graph.reasoning_node.side_effect = RuntimeError("tool crash")
@@ -692,6 +832,104 @@ class TestStreamGraphExecution:
         assert err["event"] == "error"
         assert err["error"] == "Node execution failed: tool crash"
         assert err["nodes_executed"] == ["comprehension", "orchestration"]
+
+
+# ---------------------------------------------------------------------------
+# Loop keys: pause / abort / HITL grant / resume
+# ---------------------------------------------------------------------------
+
+
+class TestLoopKeys:
+    def test_grant_and_resume_held_run(self, client, graph, active_runs, repo):
+        state = COREState(user_input="write file")
+        state.plan = ExecutionPlan(
+            goal="write",
+            steps=[PlanStep(id="hold-1", name="write", description="write")],
+        )
+        state.step_results = [
+            StepResult(
+                step_id="hold-1",
+                status="failure",
+                error="awaiting_hitl",
+                outputs={},
+            )
+        ]
+        active_runs[state.run_id] = state
+
+        def reasoning(current):
+            current.step_results = [
+                StepResult(step_id="hold-1", status="success", outputs={"result": "ok"})
+            ]
+            return current
+
+        def evaluation(current):
+            current.eval_result = EvaluationResult(
+                overall_status="success",
+                confidence=0.9,
+                meets_requirements=True,
+                quality_score=0.9,
+            )
+            return current
+
+        def conversation(current):
+            current.response = "wrote file"
+            return current
+
+        graph.reasoning_node.side_effect = reasoning
+        graph.evaluation_node.side_effect = evaluation
+        graph.conversation_node.side_effect = conversation
+
+        grant = client.post(
+            f"/engine/runs/{state.run_id}/hitl/grant",
+            json={"step_ids": ["hold-1"]},
+        )
+        assert grant.status_code == 200
+        assert grant.json()["hitl_grants"] == ["hold-1"]
+        assert grant.json()["held_step_ids"] == ["hold-1"]
+
+        resumed = client.post(f"/engine/runs/{state.run_id}/resume")
+        assert resumed.status_code == 200
+        assert resumed.json()["response"] == "wrote file"
+        assert resumed.json()["held_step_ids"] == []
+        assert graph.reasoning_node.called
+
+    def test_pause_reports_paused_loop_sentence(self, client, active_runs):
+        state = COREState(user_input="hold", current_node="reasoning")
+        active_runs[state.run_id] = state
+
+        paused = client.post(f"/engine/runs/{state.run_id}/pause")
+
+        assert paused.status_code == 200
+        assert paused.json()["paused"] is True
+        assert paused.json()["loop"] == "Paused"
+
+    def test_resume_after_comprehension_continues_the_loop(
+        self, client, graph, active_runs
+    ):
+        _wire_task_nodes(graph, response="continued after pause")
+        state = COREState(user_input="do the thing")
+        state.intent = UserIntent(type="task", description="do it", confidence=0.8)
+        state.add_execution_node("comprehension")
+        state.config["paused"] = True
+        active_runs[state.run_id] = state
+
+        resumed = client.post(f"/engine/runs/{state.run_id}/resume")
+
+        assert resumed.status_code == 200
+        assert resumed.json()["response"] == "continued after pause"
+        assert graph.orchestration_node.called
+        assert graph.reasoning_node.called
+        assert graph.evaluation_node.called
+        assert graph.conversation_node.called
+        assert active_runs[state.run_id].config["paused"] is False
+
+    def test_aborted_run_cannot_resume(self, client, active_runs):
+        state = COREState(user_input="x")
+        active_runs[state.run_id] = state
+        aborted = client.post(f"/engine/runs/{state.run_id}/abort")
+        assert aborted.status_code == 200
+        resumed = client.post(f"/engine/runs/{state.run_id}/resume")
+        assert resumed.status_code == 409
 
 
 # ---------------------------------------------------------------------------

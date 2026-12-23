@@ -31,6 +31,37 @@ warnings.filterwarnings(
 # ---------------------------------------------------------------------------
 
 
+@pytest.fixture(autouse=True)
+def _auth_enabled_by_default(monkeypatch):
+    """Keep 401 sentinels honest even when the host .env disables auth."""
+    monkeypatch.setenv("CORE_AUTH_DISABLED", "false")
+
+
+@pytest.fixture(autouse=True)
+def _reset_recent_query_cache():
+    """Keep identical tool/route calls from leaking across tests."""
+    try:
+        from app.services.recent_query_cache import reset_recent_query_cache
+    except ImportError:
+        yield
+        return
+    reset_recent_query_cache()
+    try:
+        from app.services.catalyst_wave import reset_framework_rotation
+
+        reset_framework_rotation()
+    except ImportError:
+        pass
+    yield
+    reset_recent_query_cache()
+    try:
+        from app.services.catalyst_wave import reset_framework_rotation
+
+        reset_framework_rotation()
+    except ImportError:
+        pass
+
+
 @pytest.fixture
 def api_key():
     """Test API key for authenticated endpoints."""

@@ -494,10 +494,37 @@ class ToolDispatcher:
                 "result": f"Unknown tool: '{tool_name}'. Available: {list(self._handlers)}",
                 "status": "error",
             }
+        from app.services.recent_query_cache import (
+            get_recent_query_cache,
+            is_replayable_tool_call,
+        )
+
+        cache = get_recent_query_cache()
+        # Results belong to one workspace, and any write makes them stale.
+        route = f"tool.{tool_name}@{getattr(self, 'workspace_dir', '')}"
+        replayable = is_replayable_tool_call(tool_name, params)
+        if not replayable:
+            cache.clear()
+        else:
+            cached = cache.get(route, params)
+            if isinstance(cached, dict):
+                logger.info(
+                    "ToolDispatcher: replaying cached tool='%s' params=%s",
+                    tool_name,
+                    params,
+                )
+                return cached
         logger.info(
             "ToolDispatcher: dispatching tool='%s' params=%s", tool_name, params
         )
-        return handler.execute(params)
+        result = handler.execute(params)
+        if (
+            replayable
+            and isinstance(result, dict)
+            and result.get("status") == "success"
+        ):
+            cache.put(route, params, result)
+        return result
 
     def get_artifacts(self, tool_name: str, outputs: Dict[str, Any]) -> List[str]:
         """Extract artifact paths (files, diffs) from tool output."""

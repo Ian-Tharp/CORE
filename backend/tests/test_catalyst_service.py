@@ -467,3 +467,34 @@ class TestAutoCatalyst:
             await svc.auto_catalyst("prompt")
 
         assert convergence_input == sentinel_ideas
+
+    @pytest.mark.asyncio
+    async def test_auto_catalyst_closes_plurality_window_before_phases(self):
+        svc = _make_service()
+        call_log = []
+
+        async def _fake_diverge(session_id, prompt, count=5):
+            call_log.append(("divergence", count))
+            session = svc._sessions[session_id]
+            assert session.config.get("plurality_window_closed") is True
+            return [{"title": "idea"}]
+
+        async def _fake_converge(session_id, ideas):
+            call_log.append(("convergence", None))
+            return {"clusters": []}
+
+        async def _fake_synthesize(session_id, ideas, convergence):
+            call_log.append(("synthesis", None))
+            return {"summary": "done"}
+
+        with patch.object(
+            svc, "run_divergence", side_effect=_fake_diverge
+        ), patch.object(
+            svc, "run_convergence", side_effect=_fake_converge
+        ), patch.object(
+            svc, "run_synthesis", side_effect=_fake_synthesize
+        ):
+            result = await svc.auto_catalyst("test prompt", count=8)
+
+        assert call_log[0] == ("divergence", 4)
+        assert result["config"]["catalyst_wave"]["window_closed"] is True

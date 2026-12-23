@@ -521,7 +521,11 @@ class ComprehensionService:
         try:
             # Generate embedding for the input
             query_text = f"{intent.summary} {' '.join(intent.keywords)}"
-            query_embedding = await embedding_service.generate_embedding(query_text)
+            try:
+                query_embedding = await embedding_service.generate_embedding(query_text)
+            except Exception:
+                logger.warning("Failed to generate embedding, skipping memory search")
+                return ContextMatch()
 
             if not query_embedding or all(v == 0.0 for v in query_embedding):
                 logger.warning("Failed to generate embedding, skipping memory search")

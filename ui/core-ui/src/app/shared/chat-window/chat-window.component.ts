@@ -7,6 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { CommonModule } from '@angular/common';
 import { ChatService } from '../../services/chat/chat-service';
+import { EngineService } from '../../services/engine/engine.service';
 import { KnowledgebaseService } from '../../services/knowledgebase/knowledgebase.service';
 import { KnowledgeFile } from '../../models/knowledgebase.models';
 import { MarkdownModule } from 'ngx-markdown';
@@ -71,12 +72,14 @@ export class ChatWindowComponent implements OnChanges {
   // LM Studio), so only the label and model list change per machine.
   readonly providers: Array<'openai' | 'ollama' | 'anthropic'> = ['openai', 'ollama', 'anthropic'];
   selectedProvider: 'openai' | 'ollama' | 'anthropic' = 'openai';
-  models: string[] = ['gpt-5', 'gpt-5-mini', 'gpt-5-nano', 'gpt-4.1', 'gpt-4o', 'o3', 'o4-mini'];
+  models: string[] = ['gpt-4o', 'gpt-4o-mini', 'gpt-4.1', 'gpt-5', 'gpt-5-mini', 'gpt-5-nano', 'o3', 'o4-mini'];
   // Anthropic chat models — registry keys the backend resolves to real API ids.
   readonly anthropicModels: string[] = ['claude-haiku-4-5', 'claude-3-5-sonnet', 'claude-3-haiku'];
   selectedModel = this.models[0];
   isPullingModel = false;
   newLocalModelName = '';
+  councilOpen = false;
+  councilOptIn = false;
 
   // Active local provider, resolved dynamically from the backend so the panel is
   // agnostic (Ollama on one machine, LM Studio on another).
@@ -88,6 +91,12 @@ export class ChatWindowComponent implements OnChanges {
   kbMode: 'none' | 'all' | 'file' = 'none';
   kbFiles: KnowledgeFile[] = [];
   kbFileId?: string;
+  public useCognitiveLoop = false;
+  public loopSentence = '';
+  public activeRunId?: string;
+  public heldStepIds: string[] = [];
+  public steerText = '';
+  public runIsPaused = false;
 
   // Reference to the scrolling container so we can auto-scroll.
   @ViewChild('scrollContainer', { static: false })
@@ -103,7 +112,8 @@ export class ChatWindowComponent implements OnChanges {
     private readonly chatService: ChatService,
     private readonly http: HttpClient,
     private readonly kbService: KnowledgebaseService,
-    private readonly zone: NgZone
+    private readonly zone: NgZone,
+    private readonly engine: EngineService
   ) {
     // Load knowledgebase files for selection
     this.kbService.files$.subscribe(files => {
@@ -143,7 +153,7 @@ export class ChatWindowComponent implements OnChanges {
       this.checkLocalHealth();
       this.loadLocalModels();
     } else if (this.selectedProvider === 'openai') {
-      this.models = ['gpt-5', 'gpt-5-mini', 'gpt-5-nano', 'gpt-4.1', 'gpt-4o', 'o3', 'o4-mini'];
+      this.models = ['gpt-4o', 'gpt-4o-mini', 'gpt-4.1', 'gpt-5', 'gpt-5-mini', 'gpt-5-nano', 'o3', 'o4-mini'];
       this.selectedModel = this.models[0];
     } else if (this.selectedProvider === 'anthropic') {
       this.models = this.anthropicModels;
@@ -232,6 +242,12 @@ export class ChatWindowComponent implements OnChanges {
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['conversationId'] && !changes['conversationId'].firstChange) {
+      // First send creates a conversation and the parent writes the new id back
+      // while the turn is still streaming. Reloading history here would wipe
+      // the in-flight user/assistant bubbles.
+      if (this.isStreaming) {
+        return;
+      }
       // When the conversation id changes, reset local message list
       this.messages = [];
       this.chatService.clearMessages();
@@ -285,6 +301,14 @@ export class ChatWindowComponent implements OnChanges {
       }) - 1;
 
       this.isStreaming = true;
+      this.loopSentence = this.useCognitiveLoop ? 'Phase: comprehension' : '';
+      this.heldStepIds = [];
+      this.runIsPaused = false;
+      if (this.useCognitiveLoop) {
+        this._sendCognitiveTurn(content, assistantIdx, convId ?? this.conversationId);
+        this.scrollToBottom();
+        return;
+      }
       this.chatService
         .sendMessage(content, this.selectedModel, convId ?? this.conversationId, {
           kbMode: this.kbMode,
@@ -390,11 +414,200 @@ export class ChatWindowComponent implements OnChanges {
           this.conversationIdChange.emit(this.conversationId);
           run(this.conversationId);
         },
-        error: () => run(undefined) // fallback to legacy behavior
+        error: () => {
+          this.loopSentence = 'Could not start a conversation.';
+          this.statusMessage = 'Could not start a conversation.';
+        }
       });
     } else {
       run(this.conversationId);
     }
+  }
+
+  public abortActiveRun(): void {
+    if (!this.activeRunId) {
+      return;
+    }
+    this.engine.abortRun(this.activeRunId).subscribe({
+      next: (result) => {
+        this.loopSentence = result.loop;
+        this.isStreaming = false;
+        this.runIsPaused = false;
+      },
+      error: () => {
+        this.loopSentence = 'Could not abort the current run.';
+      }
+    });
+  }
+
+  public get runPaused(): boolean {
+    return this.runIsPaused || this.loopSentence === 'Paused';
+  }
+
+  public resumeActiveRun(): void {
+    if (!this.activeRunId || !this.runPaused) {
+      return;
+    }
+    this.engine.resumeRun(this.activeRunId).subscribe({
+      next: (result) => {
+        const last = [...this.messages].reverse().find((msg) => msg.sender === 'assistant');
+        if (last && result.response) {
+          last.text = result.response;
+        }
+        this.loopSentence = result.loop;
+        this.heldStepIds = this.heldStepsFromPayload(result, result.response);
+        this.isStreaming = false;
+        this.runIsPaused = false;
+      },
+      error: () => {
+        this.loopSentence = 'Could not resume the current run.';
+        this.runIsPaused = true;
+      }
+    });
+  }
+
+  public pauseActiveRun(): void {
+    if (!this.activeRunId) {
+      return;
+    }
+    this.engine.pauseRun(this.activeRunId).subscribe({
+      next: (result) => {
+        this.loopSentence = result.loop || 'Paused';
+        this.runIsPaused = true;
+      },
+      error: () => {
+        this.loopSentence = 'Could not pause the current run.';
+      }
+    });
+  }
+
+  public steerActiveRun(): void {
+    const text = this.steerText.trim();
+    if (!this.activeRunId || !text) {
+      return;
+    }
+    this.engine.steerRun(this.activeRunId, text).subscribe({
+      next: () => {
+        this.loopSentence = `Steer recorded: ${text}`;
+        this.steerText = '';
+      },
+      error: () => {
+        this.loopSentence = 'Could not steer the current run.';
+      }
+    });
+  }
+
+  public heldStepsFromPayload(
+    payload: { held_step_ids?: unknown },
+    response?: string
+  ): string[] {
+    const raw = payload['held_step_ids'];
+    if (Array.isArray(raw)) {
+      return raw
+        .filter((id): id is string => typeof id === 'string')
+        .map((id) => id.trim())
+        .filter(Boolean);
+    }
+    const match = (response ?? '').match(/approval:\s*([^.]+)/i);
+    if (!match) {
+      return [];
+    }
+    return match[1].split(',').map((part) => part.trim()).filter(Boolean);
+  }
+
+  public approveHeldSteps(): void {
+    if (!this.activeRunId || this.heldStepIds.length === 0) {
+      return;
+    }
+    const runId = this.activeRunId;
+    this.engine.grantHitl(runId, this.heldStepIds).subscribe({
+      next: () => {
+        this.engine.resumeRun(runId).subscribe({
+          next: (result) => {
+            const last = [...this.messages].reverse().find((msg) => msg.sender === 'assistant');
+            if (last && result.response) {
+              last.text = result.response;
+            }
+            this.loopSentence = result.loop;
+            this.heldStepIds = this.heldStepsFromPayload(result, result.response);
+          },
+          error: () => {
+            this.loopSentence = 'Could not resume the approved run.';
+          }
+        });
+      },
+      error: () => {
+        this.loopSentence = 'Could not approve the held steps.';
+      }
+    });
+  }
+
+  private _sendCognitiveTurn(
+    content: string,
+    assistantIdx: number,
+    conversationId?: string
+  ): void {
+    this.engine.streamCoreRun(content, conversationId, {
+      provider: this.selectedProvider,
+      model: this.selectedModel,
+      council_opt_in: this.councilOptIn
+    }).subscribe({
+      next: (event) => {
+        this.zone.run(() => {
+          const kind = String(event['event'] || '');
+          if (typeof event['run_id'] === 'string') {
+            this.activeRunId = event['run_id'];
+          }
+          if (typeof event['loop'] === 'string') {
+            this.loopSentence = event['loop'];
+          } else if (typeof event['message'] === 'string') {
+            this.loopSentence = event['message'];
+          } else if (typeof event['node'] === 'string') {
+            this.loopSentence = `Phase: ${event['node']}`;
+          }
+          if (this.loopSentence === 'Paused') {
+            this.runIsPaused = true;
+          } else if (kind === 'aborted' || this.loopSentence === 'Aborted') {
+            this.runIsPaused = false;
+          }
+          const assistant = this.messages[assistantIdx];
+          if (!assistant) {
+            return;
+          }
+          if (kind === 'thinking' && typeof event['message'] === 'string') {
+            assistant.thinking =
+              (assistant.thinking || '') + `${event['message']}\n`;
+          }
+          if (kind === 'result' && typeof event['response'] === 'string') {
+            assistant.text = event['response'];
+            this.heldStepIds = this.heldStepsFromPayload(event, event['response']);
+          }
+          if (kind === 'error') {
+            assistant.text = `[error] ${event['error'] || 'Engine error'}`;
+          }
+          this.scrollToBottom();
+        });
+      },
+      error: (err) => {
+        this.zone.run(() => {
+          const detail = typeof err === 'string' ? err : (err?.message || 'Engine error');
+          if (this.messages[assistantIdx]) {
+            this.messages[assistantIdx].text = `[error] ${detail}`;
+          }
+          this.loopSentence = 'Could not continue the cognitive loop.';
+          this.isStreaming = false;
+        });
+      },
+      complete: () => {
+        this.zone.run(() => {
+          this.isStreaming = false;
+          this.scrollToBottom();
+          if (this.conversationId) {
+            this.conversationIdChange.emit(this.conversationId);
+          }
+        });
+      }
+    });
   }
 
   onEnterKey(event: Event): void {

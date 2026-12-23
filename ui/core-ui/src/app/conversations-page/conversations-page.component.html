@@ -16,27 +16,38 @@
     }
 
     <!-- Connection Error State -->
-    @if (!isConnected && !isLoading) {
-      <div class="error-container">
-        <mat-icon class="error-icon">wifi_off</mat-icon>
-        <h3>Connection Error</h3>
-        <p class="error-message">{{ connectionError }}</p>
-        <button mat-raised-button color="accent" (click)="retryConnection()" class="retry-btn">
-          <mat-icon>refresh</mat-icon>
-          <span>Retry Connection</span>
-        </button>
-      </div>
+    @if (connectionError && !isLoading) {
+      @if (conversations.length > 0) {
+        <div class="list-unavailable" role="status">
+          <p>{{ connectionError }}</p>
+          <button mat-button type="button" (click)="retryConnection()">Retry Connection</button>
+        </div>
+      } @else {
+        <div class="error-container">
+          <mat-icon class="error-icon">wifi_off</mat-icon>
+          <h3>Conversations unavailable</h3>
+          <p class="error-message">{{ connectionError }}</p>
+          <button mat-raised-button color="accent" (click)="retryConnection()" class="retry-btn">
+            <mat-icon>refresh</mat-icon>
+            <span>Retry Connection</span>
+          </button>
+        </div>
+      }
+    }
+
+    @if (titleError && !isLoading) {
+      <p class="list-unavailable" role="status">{{ titleError }}</p>
     }
 
     <!-- Conversations List -->
-    @if (isConnected && !isLoading) {
-      @if (conversations.length === 0) {
+    @if (!isLoading) {
+      @if (conversations.length === 0 && !connectionError) {
         <div class="empty-state">
           <mat-icon class="empty-icon">chat</mat-icon>
           <p>No conversations yet</p>
           <small>Start a new conversation to get started</small>
         </div>
-      } @else {
+      } @else if (conversations.length > 0) {
         <div class="conv-list" role="list">
           @for (conv of conversations; track conv.id) {
             <div
