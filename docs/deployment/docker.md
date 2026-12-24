@@ -37,15 +37,6 @@ docker-compose logs -f
 docker-compose down
 ```
 
-### Production Environment
-```bash
-# Build and start production services
-docker-compose -f docker-compose.prod.yml up -d
-
-# View production logs
-docker-compose -f docker-compose.prod.yml logs -f
-```
-
 ### Optional services (Ollama, n8n)
 A plain `up` starts only `core-backend`, `core-ui`, `postgres`, and `redis`. The `ollama` and
 `n8n` containers are **opt-in** via compose profiles:
@@ -69,7 +60,7 @@ existing host models directory.
 - **Health Check**: `http://localhost:8001/health`
 
 ### Core UI (`core-ui`)
-- **Port**: 4200 (dev) / 80 (prod)
+- **Port**: 4200
 - **Technology**: Angular 22 + Material Design
 - **Features**: Solarpunk-inspired command deck interface
 - **Development**: Hot reload enabled
@@ -106,7 +97,6 @@ from `backend/.env`. Scripts send it in the `X-API-Key` header.
 
 To use your own key, set `CORE_API_KEY` in `backend/.env`, or in the environment if the file has no
 such line. If the file can't be written, the log says so and requests are refused until you set a key.
-`docker-compose.prod.yml` doesn't start without `CORE_API_KEY` in the root `.env`.
 
 **Where the UI keeps the key:** in the browser's `localStorage`, so you enter it once per browser
 (the desktop app has its own storage). It is stored unencrypted: any script that runs in the UI's
@@ -249,7 +239,6 @@ sudo chown -R $USER:$USER .
 **Memory Issues**
 ```bash
 # Increase Docker memory limit in Docker Desktop settings
-# Or use production config with resource limits
 ```
 
 ### Reset Everything
