@@ -259,7 +259,7 @@ class COREGraph:
                 # gate sees both the model's and the pattern-based ambiguities.
                 try:
                     for amb in self.comprehension_agent.detect_ambiguities(
-                        state.user_input
+                        state.config.get("atlas_standalone_message", state.user_input)
                     ):
                         if amb not in intent.ambiguities:
                             intent.ambiguities.append(amb)

@@ -147,6 +147,14 @@ def pipeline_run_config(
     merged["atlas_selected_sources"] = list(sources or [])
     merged["atlas_pipeline"] = True
     context = context or {}
+    # The composed input wraps the message in persona and rules, which hides a
+    # bare "fix it". Check the message itself, unless history or sources can
+    # say what "it" is.
+    conversation = context.get("conversation")
+    has_history = isinstance(conversation, dict) and bool(conversation.get("history"))
+    merged["atlas_standalone_message"] = (
+        "" if has_history or sources else original_message
+    )
     merged["atlas_context"] = {
         "workspace": context.get("workspace"),
         "workspace_bridge": context.get("workspace_bridge"),

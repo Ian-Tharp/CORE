@@ -16,6 +16,10 @@ from app.models.core_state import (
     PlanStep,
     StepResult,
 )
+from app.services.pipeline_adapter import (
+    compose_pipeline_input,
+    pipeline_run_config,
+)
 
 REQUEST = "Add 17 and 25, then double it."
 
@@ -146,3 +150,26 @@ def test_clear_question_is_not_ambiguous():
         "it gets 2 more crates. How many apples are left?"
     )
     assert detect("Read it")
+
+
+def _atlas_gate(message, history=None):
+    """Run comprehension on a request shaped by the ATLAS adapter."""
+    context = {"persona": {"persona_soul": "You are Atlas. Help people reason."}}
+    if history:
+        context["conversation"] = {"history": history}
+    state = COREState(
+        user_input=compose_pipeline_input(message=message, context=context)
+    )
+    state.config.update(pipeline_run_config(original_message=message, context=context))
+    reply = json.dumps(
+        {"type": "task", "description": message, "confidence": 0.95, "ambiguities": []}
+    )
+    with _llm("comprehension", reply, []):
+        return COREGraph().comprehension_node(state).gate_outcome
+
+
+def test_atlas_wrapping_does_not_hide_a_vague_message():
+    turns = [{"role": "assistant", "content": "Rain taps the window"}]
+
+    assert _atlas_gate("Fix it") == "clarify"
+    assert _atlas_gate("Make it shorter", history=turns) == "proceed"
