@@ -259,7 +259,7 @@ class COREGraph:
                 # gate sees both the model's and the pattern-based ambiguities.
                 try:
                     for amb in self.comprehension_agent.detect_ambiguities(
-                        state.user_input
+                        state.config.get("atlas_standalone_message", state.user_input)
                     ):
                         if amb not in intent.ambiguities:
                             intent.ambiguities.append(amb)
@@ -827,6 +827,10 @@ class COREGraph:
                         resume_steps=resume_steps,
                         allowed_tools=allowed,
                         stop_on_failure=per_step_eval,
+                        request=state.user_input,
+                        feedback=(
+                            state.eval_result.feedback if state.eval_result else None
+                        ),
                         **dispatcher_kwargs,
                     )
 
@@ -873,7 +877,9 @@ class COREGraph:
                         key=lambda r: order.get(r.step_id, len(order)),
                     )
                 else:
-                    state.step_results.extend(results)
+                    # A revised plan starts over; the rejected plan's results
+                    # would otherwise be judged and shown again.
+                    state.step_results = list(results)
 
                 span.set_attribute("steps.executed", len(results))
 
@@ -1243,7 +1249,20 @@ class COREGraph:
                     logger.info(
                         f"[CONVERSATION] Processing {len(state.step_results)} step results"
                     )
-                    for result in state.step_results:
+                    # A last step that waited for all the others and used no tool
+                    # wrote the reply; the other steps are working notes.
+                    shown = state.step_results
+                    last = state.plan.steps[-1] if state.plan.steps else None
+                    if (
+                        shown
+                        and last is not None
+                        and shown[-1].step_id == last.id
+                        and {r.step_id for r in shown[:-1]} <= set(last.dependencies)
+                        and shown[-1].dispatched_tool is None
+                        and all(r.status == "success" for r in shown)
+                    ):
+                        shown = shown[-1:]
+                    for result in shown:
                         logger.info(
                             f"[CONVERSATION] Step {result.step_id}: outputs={result.outputs}"
                         )

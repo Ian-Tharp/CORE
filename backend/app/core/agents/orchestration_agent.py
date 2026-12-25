@@ -25,6 +25,39 @@ _TOKENS_PER_TOOL_STEP = 100
 _HIGH_RISK_TOOLS = {"git", "database"}  # tools that mutate external state
 
 
+def _link_dependencies(steps: List[PlanStep], raw: List[Dict[str, Any]]) -> None:
+    """Point dependencies at the real step ids.
+
+    The model names steps its own way ("step_1", "1", the step's name), but each
+    PlanStep gets a generated id, and an unknown dependency counts as satisfied.
+    """
+
+    def key(ref: Any) -> str:
+        return str(ref).strip().lower()
+
+    refs: Dict[str, str] = {}
+    for step, data in zip(steps, raw):
+        if data.get("id"):
+            refs.setdefault(key(data["id"]), step.id)
+    for i, step in enumerate(steps, 1):
+        for ref in (step.name, f"step_{i}", f"step_{i}_id", f"step {i}", i):
+            refs.setdefault(key(ref), step.id)
+
+    for step in steps:
+        linked = [refs.get(key(dep), dep) for dep in step.dependencies]
+        unknown = [dep for dep in linked if dep not in refs.values()]
+        if unknown:
+            logger.warning(
+                "Step '%s' depends on unknown step(s): %s", step.name, unknown
+            )
+        step.dependencies = [d for d in dict.fromkeys(linked) if d != step.id]
+
+    # A last step without a tool writes the reply, so it waits for all the others.
+    if steps and not steps[-1].tool:
+        others = [s.id for s in steps[:-1]]
+        steps[-1].dependencies = list(dict.fromkeys(steps[-1].dependencies + others))
+
+
 class OrchestrationAgent:
     """
     Orchestration Agent - Second stage of CORE pipeline.
@@ -95,11 +128,12 @@ Respond in JSON format:
   "reasoning": "Why this plan was chosen",
   "steps": [
     {{
+      "id": "step_1",
       "name": "Step name",
       "description": "What this step does",
       "tool": "tool_name or null",
       "params": {{"param1": "value1"}},
-      "dependencies": ["step_1_id"],
+      "dependencies": ["ids of earlier steps whose results this step uses"],
       "requires_hitl": false
     }}
   ]
@@ -263,10 +297,11 @@ Guidelines:
                     description=step_data.get("description", ""),
                     tool=step_data.get("tool"),
                     params=step_data.get("params", {}),
-                    dependencies=step_data.get("dependencies", []),
+                    dependencies=[str(d) for d in step_data.get("dependencies") or []],
                     requires_hitl=step_data.get("requires_hitl", False),
                 )
                 steps.append(step)
+            _link_dependencies(steps, data.get("steps", []))
 
             return ExecutionPlan(
                 goal=data.get("goal", user_input),
