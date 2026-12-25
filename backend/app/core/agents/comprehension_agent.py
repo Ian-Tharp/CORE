@@ -307,6 +307,12 @@ Respond in JSON format:
     # Patterns are applied case-insensitively to the full input. A hit the same
     # request already resolves is skipped (see _is_resolved).
     # ------------------------------------------------------------------
+    # ponytail: word count stands in for "carries its own context". In a longer
+    # request "it" or "after" nearly always points inside the text; the model's
+    # own ambiguities still count there. Replace with a real referent check if
+    # short, clear requests keep getting blocked.
+    _AMBIGUITY_MAX_WORDS = 12
+
     _AMBIGUITY_PATTERNS: list[tuple[str, str, str]] = [
         # Unresolved pronouns / deictic references
         (
@@ -438,10 +444,13 @@ Respond in JSON format:
         - "before/after" followed by a date, version or sha: "after 2026-10-01";
         - "some of them" when "them" is resolved.
 
+        Only short requests are checked (_AMBIGUITY_MAX_WORDS).
+
         Returns a deduplicated list of human-readable ambiguity descriptions.
         Empty list means no ambiguities were detected.
         """
-        if not user_input or not user_input.strip():
+        words = len((user_input or "").split())
+        if not words or words > self._AMBIGUITY_MAX_WORDS:
             return []
 
         found: list[str] = []

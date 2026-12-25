@@ -350,16 +350,15 @@ class TestLLMResponseFlowsIntoResult:
 
     def test_retry_step_id_from_llm_response(self):
         """retry_step_id from LLM flows into the result."""
+        plan = _make_plan(_make_step())
         mock_client = MagicMock()
         mock_client.chat.completions.create.return_value = _llm_response(
             _valid_eval_json(
                 next_action="retry_step",
                 overall_status="needs_retry",
-                retry_step_id="SENTINEL_STEP_ID",
+                retry_step_id=plan.steps[0].id,
             )
         )
-
-        plan = _make_plan(_make_step())
 
         with patch(
             "app.core.agents.evaluation_agent.get_openai_client_sync",
@@ -369,7 +368,7 @@ class TestLLMResponseFlowsIntoResult:
                 "q", _make_intent(), plan, [_make_result()]
             )
 
-        assert result.retry_step_id == "SENTINEL_STEP_ID"
+        assert result.retry_step_id == plan.steps[0].id
 
     def test_meets_requirements_from_llm_response(self):
         mock_client = MagicMock()

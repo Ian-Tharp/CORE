@@ -125,6 +125,20 @@ def get_rubric_for_user_intent(intent: Optional["UserIntent"]) -> str:  # noqa: 
     return get_rubric_for_intent(intent.type)
 
 
+# The evaluator can't judge what it can't see; a 200-character preview hid the
+# end of most answers.
+_OUTPUT_CHARS = 4000
+
+
+def _resolve_step_id(ref: object, plan: ExecutionPlan) -> Optional[str]:
+    """The plan's step id for what the model called the step, or None."""
+    text = str(ref or "").strip().lower()
+    for i, step in enumerate(plan.steps, 1):
+        if text in (step.id.lower(), step.name.lower(), str(i), f"step_{i}"):
+            return step.id
+    return None
+
+
 class EvaluationAgent:
     """
     Evaluation Agent - Fourth stage of CORE pipeline.
@@ -162,7 +176,7 @@ Respond in JSON format:
   "quality_score": 0.0-1.0,
   "feedback": "Detailed evaluation feedback",
   "next_action": "finalize|retry_step|revise_plan|ask_user",
-  "retry_step_id": "step_id_or_null"
+  "retry_step_id": "number of the step to retry, or null"
 }"""
 
     def evaluate_execution(
@@ -313,7 +327,9 @@ Respond in JSON format:
         # Build per-step summaries, including output snippets
         step_lines = []
         for i, result in enumerate(step_results, 1):
-            output_preview = str(result.outputs.get("result", result.outputs))[:200]
+            output_preview = str(result.outputs.get("result", result.outputs))
+            if len(output_preview) > _OUTPUT_CHARS:
+                output_preview = output_preview[:_OUTPUT_CHARS] + " [cut]"
             error_suffix = f" [error: {result.error}]" if result.error else ""
             step_lines.append(
                 f"{i}. [{result.status.upper()}] {output_preview}{error_suffix}"
@@ -400,6 +416,15 @@ Evaluate whether the user's request was satisfied by the execution above."""
             if overall_status not in valid_statuses:
                 overall_status = "success"
 
+            retry_step_id = _resolve_step_id(data.get("retry_step_id"), plan)
+            if next_action == "retry_step" and retry_step_id is None:
+                # No such step: retrying nothing would only burn the retry budget.
+                failed = next((r for r in step_results if r.status != "success"), None)
+                if failed is not None:
+                    retry_step_id = failed.step_id
+                else:
+                    next_action = "revise_plan"
+
             return EvaluationResult(
                 overall_status=overall_status,
                 confidence=float(data.get("confidence", 0.7)),
@@ -407,7 +432,7 @@ Evaluate whether the user's request was satisfied by the execution above."""
                 quality_score=float(data.get("quality_score", 0.7)),
                 feedback=str(data.get("feedback", "")),
                 next_action=next_action,
-                retry_step_id=data.get("retry_step_id"),
+                retry_step_id=retry_step_id,
             )
 
         except Exception as exc:
